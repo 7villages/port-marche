@@ -735,7 +735,25 @@ function serveStatic(req, res, url) {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     return res.end('Not found');
   }
-  res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=3600' });
+  const stat = fs.statSync(full);
+  const ext = path.extname(full);
+  /* HTML/JS/CSS must revalidate on every load. Serving them with a long
+   * max-age let a browser pair NEW index.html with a STALE cached app.js
+   * after a deploy, which rendered new labels as raw i18n keys and kept
+   * the old policy text. Images keep a long cache. The ETag makes the
+   * revalidation a cheap 304 when nothing changed. */
+  const revalidate = ['.html', '.js', '.css'].includes(ext);
+  const etag = '"' + stat.size + '-' + Math.floor(stat.mtimeMs) + '"';
+  const headers = {
+    'Content-Type': MIME[ext] || 'application/octet-stream',
+    'Cache-Control': revalidate ? 'no-cache' : 'public, max-age=86400',
+    'ETag': etag,
+  };
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  res.writeHead(200, headers);
   fs.createReadStream(full).pipe(res);
 }
 
