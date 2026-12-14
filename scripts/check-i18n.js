@@ -65,9 +65,39 @@ if (policyFallbacks < 1) {
   console.error('index.html has no static policy fallback stating the 20%/80% terms.');
 }
 
+/* The U.S.-sourcing block must keep its exact headings, the Top1 Energy
+ * offer, and the WhatsApp number in both dictionaries, and its French
+ * static fallback must remain in the footer markup. */
+const usaHeadings = {
+  fr: 'Vous cherchez quelque chose aux États-Unis ?',
+  en: 'Need something from the USA?'
+};
+const usaTerms = {
+  fr: ['Port Marché est une plateforme de Top1 Energy', 'panneaux solaires', '(929) 877-3979'],
+  en: ['Port Marché is a Top1 Energy platform', 'solar panels', '(929) 877-3979']
+};
+for (const lang of ['fr', 'en']) {
+  if (I18N[lang].usa_title !== usaHeadings[lang]) {
+    failed = true;
+    console.error(`I18N.${lang}.usa_title no longer has the required U.S.-sourcing heading.`);
+  }
+  for (const term of usaTerms[lang]) {
+    if (!String(I18N[lang].usa_text || '').includes(term)) {
+      failed = true;
+      console.error(`I18N.${lang}.usa_text is missing "${term}".`);
+    }
+  }
+}
+if (!html.includes('data-i18n="usa_title">Vous cherchez quelque chose aux États-Unis ?</h3>') ||
+    !/data-i18n="usa_text">Port Marché est une plateforme de Top1 Energy\.[\s\S]*?\(929\) 877-3979\.<\/p>/.test(html)) {
+  failed = true;
+  console.error('index.html is missing the French static fallback for the U.S.-sourcing block.');
+}
+
 if (failed) process.exit(1);
 console.log(
   `i18n OK: ${referenced.size} referenced keys present in FR and EN ` +
   `(${Object.keys(I18N.fr).length} keys each, no drift); ` +
-  `sell-for-you 20%/80% in POLICY.fr, POLICY.en and ${policyFallbacks} static fallback(s).`
+  `sell-for-you 20%/80% in POLICY.fr, POLICY.en and ${policyFallbacks} static fallback(s); ` +
+  `U.S.-sourcing block present in both dictionaries and the French static fallback.`
 );
