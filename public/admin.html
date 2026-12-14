@@ -15,6 +15,11 @@
     <label>Admin key <input id="key" type="password" autocomplete="off"></label>
   </div>
 
+  <h2 class="subhead">Site overview — Aperçu du site</h2>
+  <button class="btn btn-outline-dark" onclick="loadStats()">Load stats — Voir les chiffres</button>
+  <div id="stats-box" class="grid" style="margin-top:12px"></div>
+  <p class="muted small">Visits count page loads of the home page and this admin page only (not API calls, photos or files). Les visites comptent seulement les ouvertures de la page d'accueil et de cette page admin.</p>
+
   <h2 class="subhead">Post Port News</h2>
   <form id="news-form" class="card stack">
     <label>Title <input name="title" required maxlength="200"></label>
@@ -82,6 +87,16 @@
 const key = () => document.getElementById('key').value;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const H = () => ({ 'Content-Type': 'application/json', 'X-Admin-Key': key() });
+async function loadStats() {
+  const r = await fetch('/api/admin/stats', { headers: H() });
+  const box = document.getElementById('stats-box');
+  if (!r.ok) { box.innerHTML = '<p class="err">Enter the admin key first.</p>'; return; }
+  const s = await r.json();
+  const days = (s.visits_by_day || []).map(d => `${d.day}: <b>${d.count}</b>`).join(' · ');
+  box.innerHTML = `<article class="item"><h3>Port Marché in numbers — Port Marché en chiffres</h3>
+    <p class="meta">Members — Membres : <b>${s.members}</b><br>Active listings — Annonces actives : <b>${s.listings_active}</b><br>Total visits — Visites totales : <b>${s.visits_total}</b><br>Visits today — Visites aujourd'hui : <b>${s.visits_today}</b></p>
+    <p class="meta">Last 14 days — 14 derniers jours<br>${days}</p></article>`;
+}
 async function loadPorts() {
   const meta = await (await fetch('/api/meta')).json();
   document.getElementById('n-port').innerHTML = meta.ports.map(p => `<option value="${p.city}">${p.city} (${p.cc})</option>`).join('');
