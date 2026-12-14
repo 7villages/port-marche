@@ -51,6 +51,8 @@ const I18N = {
     level_Member: "Membre", level_Silver: "Argent", level_Gold: "Or", level_Platinum: "Platine",
     foot_line: "Port Marché est un service de Top1 Energy — Buy. Pack. Ship. Deliver.",
     usa_title: "Vous cherchez quelque chose aux États-Unis ?",
+    cap_container: "Chargement de panneaux solaires dans un conteneur, prêt pour l'export",
+    cap_shoes: "Chaussures d'occasion, appariées et prêtes pour l'export",
     usa_text: "Port Marché est une plateforme de Top1 Energy. Si vous avez besoin de quoi que ce soit des États-Unis — panneaux solaires, voitures, vêtements et chaussures d’occasion, vélos, articles ménagers ou équipements — Top1 Energy peut le trouver, l’acheter, l’emballer et l’expédier jusqu’à votre port. Contactez-nous sur WhatsApp au (929) 877-3979.",
     price_on_contact: "Prix sur demande", move_on: "Date",
     view_details: "Voir le détail", locked_title: "Détail réservé aux membres",
@@ -137,6 +139,8 @@ const I18N = {
     level_Member: "Member", level_Silver: "Silver", level_Gold: "Gold", level_Platinum: "Platinum",
     foot_line: "Port Marché is a Top1 Energy service — Buy. Pack. Ship. Deliver.",
     usa_title: "Need something from the USA?",
+    cap_container: "Loading solar panels into a container, ready for export",
+    cap_shoes: "Used shoes, paired and ready for export",
     usa_text: "Port Marché is a Top1 Energy platform. If you need anything from the USA — solar panels, cars, used clothing and shoes, bicycles, household goods, or equipment — Top1 Energy can find it, buy it, pack it, and ship it to your port. Contact us on WhatsApp at (929) 877-3979.",
     price_on_contact: "Contact for price", move_on: "Date",
     view_details: "View details", locked_title: "Full details are for members",
@@ -215,6 +219,7 @@ function applyLang() {
   const has = k => (I18N[lang] && I18N[lang][k]) || I18N.fr[k];
   document.querySelectorAll('[data-i18n]').forEach(el => { if (has(el.dataset.i18n)) el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-ph]').forEach(el => { if (has(el.dataset.i18nPh)) el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-alt]').forEach(el => { if (has(el.dataset.i18nAlt)) el.alt = t(el.dataset.i18nAlt); });
   document.querySelectorAll('.policy').forEach(el => { el.textContent = POLICY[lang]; });
   $('#lang-fr').classList.toggle('active', lang === 'fr');
   $('#lang-en').classList.toggle('active', lang === 'en');
