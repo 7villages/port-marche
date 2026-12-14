@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Port Marché — Admin</title>
+<link rel="stylesheet" href="/style.css">
+<style>main{max-width:760px} .ok{color:#166534;font-weight:700} .err{color:#b91c1c;font-weight:700}</style>
+</head>
+<body>
+<main>
+  <h1>Port Marché — Admin (owner only)</h1>
+  <p class="muted">Admin actions need the admin key (the <b>ADMIN_KEY</b> set on the server). The key is never stored in this page.</p>
+  <div class="card stack">
+    <label>Admin key <input id="key" type="password" autocomplete="off"></label>
+  </div>
+
+  <h2 class="subhead">Post Port News</h2>
+  <form id="news-form" class="card stack">
+    <label>Title <input name="title" required maxlength="200"></label>
+    <label>Port <select name="port" id="n-port" required></select></label>
+    <label>… or any other port in the world (name + country) <input name="port_custom" placeholder="e.g. Rotterdam (Netherlands)"></label>
+    <label>Date <input name="news_date" type="date" required></label>
+    <label>Short text <textarea name="text" rows="4" maxlength="2000"></textarea></label>
+    <label>Source link (blank = the port's official site) <input name="source_url" type="url" placeholder="https://…"></label>
+    <button class="btn btn-rust" type="submit">Publish news</button>
+    <p id="news-msg"></p>
+  </form>
+
+  <h2 class="subhead">News on the wall</h2>
+  <div id="news-list" class="grid"></div>
+
+  <h2 class="subhead">Activate a membership ($1 / 6 months)</h2>
+  <p class="muted small">New sign-ups already get the FIRST YEAR FREE automatically. Use this only to extend a paid membership after collecting the $1.</p>
+  <form id="member-form" class="card stack">
+    <label>Member's WhatsApp number (with country code) <input name="phone" placeholder="+221 77 000 00 00" required></label>
+    <label>Months <input name="months" type="number" value="6" min="1" max="60"></label>
+    <button class="btn btn-rust" type="submit">Activate membership</button>
+    <p id="member-msg"></p>
+  </form>
+
+  <h2 class="subhead">Activate a listing promotion (Featured — $5/year launch, regular $15/year)</h2>
+  <form id="promote-form" class="card stack">
+    <label>Listing ID <input name="listing_id" type="number" required></label>
+    <label>Months <input name="months" type="number" value="12" min="1" max="60"></label>
+    <button class="btn btn-rust" type="submit">Activate promotion</button>
+    <p id="promote-msg"></p>
+  </form>
+
+  <h2 class="subhead">Sell-Fast boosts ($2 one-time)</h2>
+  <form id="boost-form" class="card stack">
+    <label>Listing ID to mark as boosted (after receiving the $2) <input name="listing_id" type="number" required></label>
+    <button class="btn btn-rust" type="submit">Mark boosted</button>
+    <p id="boost-msg"></p>
+  </form>
+  <button class="btn btn-outline-dark" onclick="loadBoosted()">Load boosted listings to work</button>
+  <div id="boosted-list" class="grid" style="margin-top:12px"></div>
+  <p class="muted small">Boosted sellers paid for your personal help: spread their load to your own buyers and work these leads.</p>
+
+  <h2 class="subhead">Buyer-Finding Service ($15 / 6 months)</h2>
+  <form id="service-form" class="card stack">
+    <label>Member's WhatsApp number (with country code) <input name="phone" placeholder="+221 77 000 00 00" required></label>
+    <label>Months <input name="months" type="number" value="6" min="1" max="24"></label>
+    <button class="btn btn-rust" type="submit">Activate service</button>
+    <p id="service-msg"></p>
+  </form>
+  <button class="btn btn-outline-dark" onclick="loadServiceMembers()">Load active service members</button>
+  <div id="service-list" class="grid" style="margin-top:12px"></div>
+  <p class="muted small">Online card payment (Stripe) can be connected later for all paid items; until then, activate here after collecting payment any other way.</p>
+</main>
+<script>
+const key = () => document.getElementById('key').value;
+const H = () => ({ 'Content-Type': 'application/json', 'X-Admin-Key': key() });
+async function loadPorts() {
+  const meta = await (await fetch('/api/meta')).json();
+  document.getElementById('n-port').innerHTML = meta.ports.map(p => `<option value="${p.city}">${p.city} (${p.cc})</option>`).join('');
+}
+async function loadNews() {
+  const { news } = await (await fetch('/api/news')).json();
+  document.getElementById('news-list').innerHTML = news.map(n => `<article class="item">
+    <div class="badges"><span class="badge">${n.port}</span><span class="badge">${n.news_date}</span></div>
+    <h3>${n.title}</h3><p class="meta">${n.text || ''}</p>
+    <div class="card-actions"><button class="remove-btn" onclick="delNews(${n.id})">Delete</button></div></article>`).join('') || '<p class="muted">No news yet.</p>';
+}
+async function delNews(id) {
+  const r = await fetch('/api/news/' + id, { method: 'DELETE', headers: H() });
+  alert(r.ok ? 'Deleted.' : 'Failed — check the admin key.');
+  loadNews();
+}
+document.getElementById('news-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = Object.fromEntries(new FormData(e.target).entries());
+  if (b.port_custom && b.port_custom.trim()) b.port = b.port_custom.trim();
+  delete b.port_custom;
+  const r = await fetch('/api/news', { method: 'POST', headers: H(), body: JSON.stringify(b) });
+  const msg = document.getElementById('news-msg');
+  msg.className = r.ok ? 'ok' : 'err';
+  msg.textContent = r.ok ? 'Published.' : 'Failed — check the admin key and fields.';
+  if (r.ok) { e.target.reset(); loadNews(); }
+});
+async function post(path, b) { return fetch(path, { method: 'POST', headers: H(), body: JSON.stringify(b) }); }
+document.getElementById('promote-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = Object.fromEntries(new FormData(e.target).entries());
+  const r = await post('/api/admin/promote', b);
+  const m = document.getElementById('promote-msg');
+  m.className = r.ok ? 'ok' : 'err';
+  m.textContent = r.ok ? 'Promotion active.' : 'Failed — check the admin key and listing ID.';
+});
+document.getElementById('boost-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = Object.fromEntries(new FormData(e.target).entries());
+  const r = await post('/api/admin/boost', b);
+  const m = document.getElementById('boost-msg');
+  m.className = r.ok ? 'ok' : 'err';
+  m.textContent = r.ok ? 'Boosted.' : 'Failed — check the admin key and listing ID.';
+  if (r.ok) loadBoosted();
+});
+async function loadBoosted() {
+  const r = await fetch('/api/admin/boosted', { headers: H() });
+  const box = document.getElementById('boosted-list');
+  if (!r.ok) { box.innerHTML = '<p class="err">Enter the admin key first.</p>'; return; }
+  const { boosted } = await r.json();
+  box.innerHTML = boosted.map(x => `<article class="item"><h3>#${x.id} — ${x.title}</h3>
+    <p class="meta">${x.port} · ${x.price || ''} · arrives ${x.arrival_date}<br>Seller: <b>${x.seller_name}</b> — ${x.seller_phone}<br>Boosted: ${String(x.boosted_at).slice(0, 10)}</p>
+    <div class="card-actions"><a class="wa-btn" href="https://wa.me/${String(x.seller_phone).replace(/\D/g, '')}" target="_blank" rel="noopener">WhatsApp seller</a></div></article>`).join('') || '<p class="muted">No boosted listings.</p>';
+}
+document.getElementById('service-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = Object.fromEntries(new FormData(e.target).entries());
+  const r = await post('/api/admin/service', b);
+  const d = await r.json().catch(() => ({}));
+  const m = document.getElementById('service-msg');
+  m.className = r.ok ? 'ok' : 'err';
+  m.textContent = r.ok ? 'Service active until ' + String(d.service_until).slice(0, 10) : 'Failed — check the admin key and that the user signed up with that number.';
+});
+async function loadServiceMembers() {
+  const r = await fetch('/api/admin/service-members', { headers: H() });
+  const box = document.getElementById('service-list');
+  if (!r.ok) { box.innerHTML = '<p class="err">Enter the admin key first.</p>'; return; }
+  const { members } = await r.json();
+  box.innerHTML = members.map(m => `<article class="item"><h3>${m.full_name}</h3>
+    <p class="meta">${m.phone} · service until ${String(m.service_until).slice(0, 10)}<br>Business: ${m.business_type || '—'}<br>Needs: ${m.needs || '—'}<br>Live listings: ${m.listings.length}</p>
+    ${m.listings.map(l => `<p class="meta">#${l.id} ${l.title} — ${l.port} · ${l.price || ''} · ${l.arrival_date}${l.boosted ? ' · SELL FAST' : ''}</p>`).join('')}
+    <div class="card-actions"><a class="wa-btn" href="https://wa.me/${String(m.phone).replace(/\D/g, '')}" target="_blank" rel="noopener">WhatsApp member</a></div></article>`).join('') || '<p class="muted">No active service members.</p>';
+}
+document.getElementById('member-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = Object.fromEntries(new FormData(e.target).entries());
+  const r = await fetch('/api/admin/membership', { method: 'POST', headers: H(), body: JSON.stringify(b) });
+  const d = await r.json().catch(() => ({}));
+  const msg = document.getElementById('member-msg');
+  msg.className = r.ok ? 'ok' : 'err';
+  msg.textContent = r.ok ? 'Membership active until ' + String(d.membership_until).slice(0, 10) : 'Failed — check the admin key and that the user signed up with that number.';
+});
+loadPorts(); loadNews();
+</script>
+</body>
+</html>

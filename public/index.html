@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Port Marché — by Top1 Energy</title>
+<meta name="description" content="Containers en route to ports worldwide — based in West Africa, for sale before arrival. Conteneurs en route vers les ports du monde entier — basés en Afrique de l'Ouest, à vendre avant l'arrivée.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23c2410c'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>P</text></svg>">
+</head>
+<body>
+
+<header class="hero">
+  <div class="topbar">
+    <div class="brand">Port Marché <span class="byline">— by Top1 Energy</span></div>
+    <div class="lang-switch">
+      <button id="lang-fr" class="lang-btn active" type="button">FR</button>
+      <button id="lang-en" class="lang-btn" type="button">EN</button>
+    </div>
+  </div>
+  <div class="hero-inner">
+    <h1 data-i18n="hero_title">Containers en route to West Africa, for sale before arrival.</h1>
+    <p class="hero-sub" data-i18n="hero_sub">List your container 10 to 15 days before it reaches port. Buyers see the contents, weight, freight and price, and contact you on WhatsApp.</p>
+    <div class="hero-cta">
+      <button class="btn btn-light" id="cta-post" data-i18n="post_container">Post a container</button>
+      <button class="btn btn-outline" id="cta-see" data-i18n="see_listings">See listings</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="stat-num" id="stat-active">0</span><span class="stat-label" data-i18n="stat_active">active listings</span></div>
+      <div class="stat"><span class="stat-num" id="stat-soon">0</span><span class="stat-label" data-i18n="stat_soon">arriving within 15 days</span></div>
+      <div class="stat"><span class="stat-num" id="stat-ports">10</span><span class="stat-label" data-i18n="stat_ports">ports</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-tab="market" data-i18n="tab_market">Listings</button>
+  <button class="tab" data-tab="auctions" data-i18n="tab_auctions">Port auctions</button>
+  <button class="tab" data-tab="delivery" data-i18n="tab_delivery">Delivery</button>
+  <button class="tab" data-tab="news" data-i18n="tab_news">Port News</button>
+  <button class="tab" data-tab="ports" data-i18n="tab_ports">Ports</button>
+  <button class="tab" data-tab="account" data-i18n="tab_account">My account</button>
+</nav>
+
+<main>
+  <!-- MARKET -->
+  <section id="view-market" class="view active">
+    <div class="filters card">
+      <input type="search" id="f-q" data-i18n-ph="search_ph" placeholder="Search: panels, cars, rice…">
+      <select id="f-port"><option value="" data-i18n="all_ports">All ports</option></select>
+      <select id="f-cat"><option value="" data-i18n="all_cats">All categories</option></select>
+      <select id="f-arr">
+        <option value="" data-i18n="all_dates">All dates</option>
+        <option value="10" data-i18n="within10">Within 10 days</option>
+        <option value="15" data-i18n="within15">Within 15 days</option>
+        <option value="30" data-i18n="within30">Within 30 days</option>
+      </select>
+      <label class="mine-check"><input type="checkbox" id="f-mine"> <span data-i18n="my_listings">My listings</span></label>
+    </div>
+    <div id="listings" class="grid"></div>
+    <p id="listings-empty" class="empty" data-i18n="no_listings" hidden>No listings yet. Be the first to post a container.</p>
+  </section>
+
+  <!-- AUCTIONS -->
+  <section id="view-auctions" class="view">
+    <p class="section-intro" data-i18n="auctions_intro">Containers and goods put up for auction by the ports themselves. Port Marché only shows them — the sale happens with the port.</p>
+    <div id="auctions" class="grid"></div>
+    <p id="auctions-empty" class="empty" data-i18n="no_auctions" hidden>No port auctions right now.</p>
+  </section>
+
+  <!-- DELIVERY -->
+  <section id="view-delivery" class="view">
+    <p class="section-intro" data-i18n="delivery_intro">Delivery between users: transporters offer their routes, buyers and sellers request a delivery. You arrange and pay each other directly — Port Marché only connects you.</p>
+    <div class="filters card">
+      <select id="d-kind">
+        <option value="" data-i18n="d_all">Offers and requests</option>
+        <option value="offer" data-i18n="d_offers">Delivery offers</option>
+        <option value="request" data-i18n="d_requests">Delivery requests</option>
+      </select>
+      <select id="d-from"><option value="" data-i18n="from">From</option></select>
+      <select id="d-to"><option value="" data-i18n="to">To</option></select>
+      <button class="btn btn-rust" id="cta-delivery" data-i18n="d_post">Post a delivery</button>
+    </div>
+    <div id="deliveries" class="grid"></div>
+    <p id="deliveries-empty" class="empty" data-i18n="no_deliveries" hidden>No delivery posts yet.</p>
+  </section>
+
+  <!-- PORT NEWS -->
+  <section id="view-news" class="view">
+    <p class="section-intro" data-i18n="news_intro">News and updates from the ports themselves — schedules, works, auctions and announcements.</p>
+    <div id="news" class="grid"></div>
+    <p id="news-empty" class="empty" data-i18n="no_news" hidden>No port news yet.</p>
+  </section>
+
+  <!-- PORTS -->
+  <section id="view-ports" class="view">
+    <img class="ports-photo" src="/assets/port2.jpg" alt="Container ship at port">
+    <p class="section-intro" data-i18n="ports_base_intro">West Africa is our base — the home ports of Port Marché, with their official sites.</p>
+    <div id="ports" class="grid"></div>
+    <p class="section-intro" data-i18n="ports_world" style="margin-top:16px">Port Marché is open to the whole world: sellers can post containers heading to any port on earth — choose "Another port" when posting.</p>
+  </section>
+
+  <!-- ACCOUNT -->
+  <section id="view-account" class="view">
+    <div id="auth-box" class="card">
+      <div class="auth-forms">
+        <form id="form-login" class="stack">
+          <h3 data-i18n="login">Log in</h3>
+          <label><span data-i18n="phone">WhatsApp number (with country code)</span><input name="phone" inputmode="tel" placeholder="+221 77 000 00 00" required></label>
+          <label><span data-i18n="password">Password</span><input name="password" type="password" required></label>
+          <button class="btn btn-rust" type="submit" data-i18n="login">Log in</button>
+        </form>
+        <form id="form-signup" class="stack">
+          <h3 data-i18n="signup">Create a free account</h3>
+          <label><span data-i18n="full_name">Full name (first and last name)</span><input name="full_name" placeholder="e.g. Awa Ndiaye" required></label>
+          <label><span data-i18n="phone">WhatsApp number (with country code)</span><input name="phone" inputmode="tel" placeholder="+221 77 000 00 00" required></label>
+          <label><span data-i18n="business_since">Year your business started</span><input name="business_since" type="number" min="1950" max="2026" placeholder="e.g. 2015" required></label>
+          <label><span data-i18n="business_type_q">What kind of business do you do?</span><input name="business_type" maxlength="200"></label>
+          <label><span data-i18n="needs_q">What do you need?</span><input name="needs" maxlength="500"></label>
+          <label><span data-i18n="password">Password</span><input name="password" type="password" minlength="6" required></label>
+          <p class="free-line" data-i18n="free_year_line">First year FREE — then $1 every 6 months</p>
+          <p class="policy small"></p>
+          <button class="btn btn-rust" type="submit" data-i18n="signup_btn">Sign up free</button>
+        </form>
+      </div>
+      <p class="small muted" data-i18n="info_rule">Real information only: your full name and your full WhatsApp number with country code, so other users can make agreements with you.</p>
+    </div>
+    <div id="account-box" hidden>
+      <div class="card account-head">
+        <div>
+          <h3 id="acc-name"></h3>
+          <p class="muted" id="acc-phone"></p>
+          <p id="acc-trust"></p>
+          <p id="acc-member"></p>
+        </div>
+        <button class="btn btn-outline-dark" id="btn-logout" data-i18n="logout">Log out</button>
+      </div>
+      <div id="acc-service" class="card" style="margin-top:14px"></div>
+      <form id="form-profile" class="card stack" style="margin-top:14px">
+        <h3 data-i18n="profile_title">My business</h3>
+        <label><span data-i18n="business_type_q">What kind of business do you do?</span><input name="business_type" maxlength="200" placeholder="e.g. Used cars import, solar panels wholesale…"></label>
+        <label><span data-i18n="needs_q">What do you need?</span><textarea name="needs" rows="2" maxlength="500" placeholder="e.g. I need buyers in Dakar for 500W panels…"></textarea></label>
+        <button class="btn btn-rust" type="submit" data-i18n="save_profile">Save</button>
+      </form>
+      <h3 class="subhead" data-i18n="feedback_received">Feedback received</h3>
+      <div id="my-feedback" class="card"></div>
+      <h3 class="subhead" data-i18n="my_posts">Everything I posted</h3>
+      <div id="my-items" class="grid"></div>
+      <p id="my-empty" class="empty" data-i18n="my_empty" hidden>Nothing posted yet from this account or this phone.</p>
+    </div>
+  </section>
+</main>
+
+<!-- DETAIL / MEMBERSHIP MODAL -->
+<div id="modal-detail" class="modal" hidden>
+  <div class="modal-card">
+    <button class="modal-x" data-close type="button">×</button>
+    <div id="detail-body"></div>
+  </div>
+</div>
+
+<!-- POST LISTING MODAL -->
+<div id="modal-listing" class="modal" hidden>
+  <div class="modal-card">
+    <button class="modal-x" data-close type="button">×</button>
+    <h3 data-i18n="post_container">Post a container</h3>
+    <form id="form-listing" class="stack">
+      <label class="checkline"><input type="checkbox" name="is_auction"> <span data-i18n="is_auction">This is a port auction (the port sells it)</span></label>
+      <label><span data-i18n="title">Title</span><input name="title" required maxlength="140" placeholder="e.g. 40ft container — 500 used solar panels"></label>
+      <label><span data-i18n="category">Category</span><select name="category" id="in-cat" required></select></label>
+      <label><span data-i18n="port">Destination port</span><select name="port" id="in-port" required></select></label>
+      <div class="row2 custom-port-fields" hidden>
+        <label><span data-i18n="port_name">Port name</span><input name="port_custom_name" placeholder="e.g. Rotterdam"></label>
+        <label><span data-i18n="country">Country</span><input name="port_custom_country" placeholder="e.g. Netherlands"></label>
+      </div>
+      <label><span data-i18n="load_type">Load type</span>
+        <select name="load_type">
+          <option value="whole" data-i18n="load_whole">Whole container</option>
+          <option value="half" data-i18n="load_half">Half container</option>
+          <option value="other" data-i18n="load_other">Other load (cars, mixed cargo…)</option>
+        </select></label>
+      <label><span data-i18n="contents">Contents</span><textarea name="contents" rows="3" placeholder="What is inside, quantities, condition…"></textarea></label>
+      <div class="row2">
+        <label><span data-i18n="weight">Weight</span><input name="weight" placeholder="e.g. 24 t"></label>
+        <label><span data-i18n="freight">Freight</span><input name="freight" placeholder="e.g. $3,800"></label>
+      </div>
+      <div class="row2">
+        <label><span data-i18n="price">Price</span><input name="price" placeholder="e.g. $6,500"></label>
+        <label><span data-i18n="arrival">Arrival date</span><input name="arrival_date" type="date" required></label>
+      </div>
+      <div class="guest-fields">
+        <label><span data-i18n="full_name">Full name (first and last name)</span><input name="seller_name"></label>
+        <label><span data-i18n="phone">WhatsApp number (with country code)</span><input name="seller_phone" inputmode="tel" placeholder="+1 929 000 0000"></label>
+      </div>
+      <p class="policy small"></p>
+      <button class="btn btn-rust" type="submit" data-i18n="publish_free">Publish — it's free</button>
+      <p class="form-error" hidden></p>
+    </form>
+  </div>
+</div>
+
+<!-- POST DELIVERY MODAL -->
+<div id="modal-delivery" class="modal" hidden>
+  <div class="modal-card">
+    <button class="modal-x" data-close type="button">×</button>
+    <h3 data-i18n="d_post">Post a delivery</h3>
+    <form id="form-delivery" class="stack">
+      <label><span data-i18n="d_kind">Type</span>
+        <select name="kind" id="d-kind-sel">
+          <option value="offer" data-i18n="d_offer">I offer delivery (transporter / driver)</option>
+          <option value="request" data-i18n="d_request">I need a delivery</option>
+        </select></label>
+      <div class="row2">
+        <label><span data-i18n="from">From</span><select name="from_port" id="d-in-from" required></select></label>
+        <label><span data-i18n="to">To</span><select name="to_port" id="d-in-to" required></select></label>
+      </div>
+      <div class="row2 custom-from-fields" hidden>
+        <label><span data-i18n="port_name">Port name</span><input name="from_custom_name" placeholder="e.g. Houston"></label>
+        <label><span data-i18n="country">Country</span><input name="from_custom_country" placeholder="e.g. USA"></label>
+      </div>
+      <div class="row2 custom-to-fields" hidden>
+        <label><span data-i18n="port_name">Port name</span><input name="to_custom_name" placeholder="e.g. Antwerp"></label>
+        <label><span data-i18n="country">Country</span><input name="to_custom_country" placeholder="e.g. Belgium"></label>
+      </div>
+      <label class="only-offer"><span data-i18n="vehicle">Vehicle / capacity</span>
+        <select name="vehicle_type">
+          <option value="Truck" data-i18n="veh_truck">Truck</option>
+          <option value="Whole container move" data-i18n="veh_whole">Whole container move</option>
+          <option value="Half load" data-i18n="veh_half">Half load</option>
+          <option value="Car carrier" data-i18n="veh_car">Car carrier</option>
+          <option value="Other" data-i18n="veh_other">Other</option>
+        </select></label>
+      <label class="only-request" hidden><span data-i18n="cargo">What must be moved</span>
+        <select name="cargo_type">
+          <option value="Whole container" data-i18n="load_whole">Whole container</option>
+          <option value="Half container" data-i18n="load_half">Half container</option>
+          <option value="Cars" data-i18n="cargo_cars">Cars</option>
+          <option value="Other cargo" data-i18n="cargo_other">Other cargo</option>
+        </select></label>
+      <label><span data-i18n="details">Details</span><textarea name="details" rows="3" placeholder="Capacity, timing, route notes…"></textarea></label>
+      <div class="row2">
+        <label><span data-i18n="price">Price</span><input name="price" placeholder="e.g. $450"></label>
+        <label><span data-i18n="date">Date</span><input name="move_date" type="date"></label>
+      </div>
+      <label class="checkline"><input type="checkbox" id="d-contact-price"> <span data-i18n="contact_price">Contact me for the price</span></label>
+      <div class="guest-fields">
+        <label><span data-i18n="full_name">Full name (first and last name)</span><input name="name"></label>
+        <label><span data-i18n="phone">WhatsApp number (with country code)</span><input name="phone" inputmode="tel" placeholder="+223 00 00 00 00"></label>
+      </div>
+      <p class="policy small"></p>
+      <button class="btn btn-rust" type="submit" data-i18n="publish_free">Publish — it's free</button>
+      <p class="form-error" hidden></p>
+    </form>
+  </div>
+</div>
+
+<footer>
+  <div class="foot-inner">
+    <p class="foot-brand">Port Marché — by Top1 Energy</p>
+    <p data-i18n="foot_line">Port Marché is a Top1 Energy service — Buy. Pack. Ship. Deliver.</p>
+    <p>WhatsApp Top1 Energy : <a href="https://wa.me/19298773979" target="_blank" rel="noopener">(929) 877-3979</a></p>
+    <p class="policy"></p>
+    <p class="credits">Photos : Unsplash (libres de droits) · Port Marché © 2026 Top1 Energy</p>
+  </div>
+</footer>
+
+<div id="toast" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>
