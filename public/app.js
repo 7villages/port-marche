@@ -205,8 +205,12 @@ function showFormError(form, e) { const el = form.querySelector('.form-error'); 
 /* ---------- language ---------- */
 function applyLang() {
   document.documentElement.lang = lang;
-  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
-  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  /* Never overwrite the readable static fallback in index.html with a raw
+   * key: if a translation is ever missing (e.g. a stale cached app.js
+   * paired with newer HTML), keep the label already in the markup. */
+  const has = k => (I18N[lang] && I18N[lang][k]) || I18N.fr[k];
+  document.querySelectorAll('[data-i18n]').forEach(el => { if (has(el.dataset.i18n)) el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { if (has(el.dataset.i18nPh)) el.placeholder = t(el.dataset.i18nPh); });
   document.querySelectorAll('.policy').forEach(el => { el.textContent = POLICY[lang]; });
   $('#lang-fr').classList.toggle('active', lang === 'fr');
   $('#lang-en').classList.toggle('active', lang === 'en');
