@@ -89,6 +89,10 @@ db.exec(`
     size INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  CREATE TABLE IF NOT EXISTS page_views (
+    day TEXT PRIMARY KEY,                              -- YYYY-MM-DD (UTC)
+    count INTEGER NOT NULL DEFAULT 0
+  );
 `);
 
 const PORTS = [
@@ -327,6 +331,20 @@ function readBody(req, max = 1e6) {
 }
 const daysUntil = iso => Math.ceil((new Date(iso + 'T23:59:59') - new Date()) / 86400000);
 
+/* ---------- visitor counter ----------
+ * Counts HTML page loads only (home page + admin page). API calls, media
+ * and static assets are never counted. Wrapped in try/catch so a counter
+ * failure can never break page serving. */
+function recordPageView(req, url) {
+  try {
+    if (req.method !== 'GET') return;
+    const p = url.pathname;
+    const isPage = p === '/' || p === '/index.html' || p === '/admin' || p === '/admin.html';
+    if (!isPage) return;
+    db.prepare("INSERT INTO page_views (day, count) VALUES (date('now'), 1) ON CONFLICT(day) DO UPDATE SET count = count + 1").run();
+  } catch (e) { console.error('page view counter', e); }
+}
+
 /* ---------- API ---------- */
 async function api(req, res, url) {
   const p = url.pathname;
@@ -384,6 +402,30 @@ async function api(req, res, url) {
 
   /* port news wall — public read, admin-only write (X-Admin-Key header = ADMIN_KEY env) */
   const isAdmin = () => !!process.env.ADMIN_KEY && req.headers['x-admin-key'] === process.env.ADMIN_KEY;
+
+  /* owner stats: members, active listings and visitor counts */
+  if (p === '/api/admin/stats' && req.method === 'GET') {
+    if (!isAdmin()) return sendJSON(res, 403, { error: 'admin' });
+    const members = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+    const listings_active = db.prepare('SELECT COUNT(*) AS n FROM listings').get().n;
+    const totalRow = db.prepare('SELECT COALESCE(SUM(count), 0) AS n FROM page_views').get();
+    const today = new Date().toISOString().slice(0, 10);
+    const todayRow = db.prepare('SELECT count FROM page_views WHERE day = ?').get(today);
+    const rows = db.prepare("SELECT day, count FROM page_views WHERE day >= date('now', '-13 days') ORDER BY day ASC").all();
+    const byDay = new Map(rows.map(r => [r.day, r.count]));
+    const visits_by_day = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+      visits_by_day.push({ day: d, count: byDay.get(d) || 0 });
+    }
+    return sendJSON(res, 200, {
+      members,
+      listings_active,
+      visits_total: totalRow.n,
+      visits_today: todayRow ? todayRow.count : 0,
+      visits_by_day,
+    });
+  }
   if (p === '/api/news' && req.method === 'GET') {
     return sendJSON(res, 200, { news: db.prepare('SELECT * FROM news ORDER BY news_date DESC, id DESC').all() });
   }
@@ -763,6 +805,7 @@ http.createServer(async (req, res) => {
     if (url.pathname === '/healthz') { res.writeHead(200); return res.end('ok'); }
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (url.pathname.startsWith('/media/')) return serveMedia(req, res, url);
+    recordPageView(req, url);
     return serveStatic(req, res, url);
   } catch (e) {
     if (e && e.code === 'too_large') return sendJSON(res, 413, { error: 'too_large' });
