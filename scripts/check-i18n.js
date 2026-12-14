@@ -21,7 +21,7 @@ const { I18N, POLICY } = new Function(head + '; return { I18N, POLICY };')();
 
 const referenced = new Set();
 /* data-i18n / data-i18n-ph attributes in the markup */
-for (const m of html.matchAll(/data-i18n(?:-ph)?="([^"]+)"/g)) referenced.add(m[1]);
+for (const m of html.matchAll(/data-i18n(?:-ph|-alt)?="([^"]+)"/g)) referenced.add(m[1]);
 /* Every string literal inside a t(...) call — covers t('key'),
  * t(cond ? 'a' : 'b') and t(LOADS[x] || 'load_whole'). */
 for (const m of app.matchAll(/\bt\(([^)]*)\)/g)) {
