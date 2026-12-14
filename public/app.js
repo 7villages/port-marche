@@ -1,8 +1,8 @@
 'use strict';
 /* ================= Port Marché — frontend ================= */
 const POLICY = {
-  fr: "Port Marché est une plateforme qui met les gens en relation. Tout accord, paiement ou livraison se fait directement entre l'acheteur et le vendeur (ou le transporteur). Port Marché et Top1 Energy ne font partie d'aucun accord entre utilisateurs et ne sont pas responsables des affaires conclues entre utilisateurs.",
-  en: "Port Marché is a platform that connects people. Any agreement, payment, or delivery is made directly between the buyer and the seller (or transporter). Port Marché and Top1 Energy are not part of any agreement between users and are not responsible for deals made between users."
+  fr: "Port Marché est une plateforme qui met les gens en relation. Tout accord, paiement ou livraison se fait directement entre l'acheteur et le vendeur (ou le transporteur). Port Marché et Top1 Energy ne font partie d'aucun accord entre utilisateurs et ne sont pas responsables des affaires conclues entre utilisateurs. Exception : avec le service « Nous vendons pour vous », si le vendeur le demande et l'accepte, Port Marché vend le conteneur pour le vendeur et garde 20 % du prix de vente (le vendeur reçoit 80 %).",
+  en: "Port Marché is a platform that connects people. Any agreement, payment, or delivery is made directly between the buyer and the seller (or transporter). Port Marché and Top1 Energy are not part of any agreement between users and are not responsible for deals made between users. Exception: with the Sell-for-You service, if the seller asks and agrees, Port Marché sells the container for the seller and keeps 20% of the sale price (the seller receives 80%)."
 };
 const I18N = {
   fr: {
@@ -72,7 +72,22 @@ const I18N = {
     service_text: "Pendant 6 mois, nous cherchons activement des acheteurs pour tout ce que vous publiez, nous vous envoyons les nouvelles et opportunités qui correspondent à vos marchandises, et nous prenons de vos nouvelles pour savoir ce qu'il vous faut.",
     service_cta: "Activer le service — 15 $ / 6 mois", service_active: "Service Recherche d'acheteurs actif", service_until: "Actif jusqu'au",
     profile_title: "Mon activité", business_type_q: "Quel type de commerce faites-vous ?", needs_q: "De quoi avez-vous besoin ?",
-    save_profile: "Enregistrer", profile_saved: "Profil enregistré."
+    save_profile: "Enregistrer", profile_saved: "Profil enregistré.",
+    load_lot: "Petit lot au port (quelques articles)",
+    lot_hint: "Petit lot : même quelques articles qui se trouvent au port peuvent être publiés pour qu'un acheteur vienne les acheter — marchandises en gros et internationales, pas du stock de magasin. Si la marchandise est déjà au port, mettez la date d'aujourd'hui comme date d'arrivée.",
+    company_name: "Nom de l'entreprise (si vous en avez une)", location: "Votre localisation (ville / région, pays)", address: "Adresse exacte",
+    address_privacy: "Votre adresse exacte n'est vue QUE par le propriétaire de Port Marché. Elle n'apparaît jamais sur vos annonces ni pour les autres utilisateurs — ils voient votre nom, votre localisation générale, et votre numéro WhatsApp quand vous faites affaire ensemble.",
+    photos: "Photos en direct de la marchandise (touchez pour prendre, jusqu'à 8)", video: "Vidéo en direct de la marchandise (optionnel, 10 Mo max)",
+    live_rule: "RÈGLE DES PHOTOS EN DIRECT : vos photos et votre vidéo doivent être prises en direct, maintenant, devant la marchandise telle qu'elle se trouve dans le conteneur ou au port. Pas d'anciennes photos, pas de photos téléchargées.",
+    live_attest: "Je confirme que ces images ont été prises en direct, devant la marchandise.",
+    err_location: "Entrez votre localisation (ville / région, pays).", err_address: "Entrez votre adresse exacte (vue seulement par le propriétaire).",
+    err_media_size: "Fichier trop lourd : photos 2 Mo max, vidéo 10 Mo max.", err_media_type: "Ce fichier n'est pas accepté. Prenez la photo ou la vidéo en direct avec l'appareil.",
+    err_media_limit: "Maximum 8 photos et 1 vidéo par annonce.", uploading: "Envoi des images…",
+    sellforyou_title: "Nous vendons pour vous — 20 %",
+    sellforyou_text: "Vous ne trouvez pas d'acheteur ? Demandez à Port Marché de vendre le conteneur pour vous : nous le vendons, nous gardons 20 % du prix de vente, et vous recevez 80 %. Seulement avec votre accord.",
+    sellforyou_cta: "Vendez-le pour moi — 20 %", sellforyou_badge: "Vendu par Port Marché pour le vendeur",
+    sellforyou_active: "Demande reçue : Port Marché vend ce conteneur pour vous (20 %). Confirmez aussi sur WhatsApp.",
+    cargo_lot: "Petit lot"
   },
   en: {
     hero_title: "Containers en route to ports around the world, for sale before arrival.",
@@ -141,11 +156,26 @@ const I18N = {
     service_text: "For 6 months, we actively hunt buyers for everything you post, send you news and opportunities that match your goods, and check in with you on what you need.",
     service_cta: "Activate the service — $15 / 6 months", service_active: "Buyer-Finding Service active", service_until: "Active until",
     profile_title: "My business", business_type_q: "What kind of business do you do?", needs_q: "What do you need?",
-    save_profile: "Save", profile_saved: "Profile saved."
+    save_profile: "Save", profile_saved: "Profile saved.",
+    load_lot: "Small lot at the port (a few items)",
+    lot_hint: "Small lot: even a couple of items sitting at the port can be listed for a buyer to come and buy — wholesale and international goods, not store stock. If the goods are already at the port, put today's date as the arrival date.",
+    company_name: "Company name (if you have one)", location: "Your location (city / region, country)", address: "Exact address",
+    address_privacy: "Your exact address is seen ONLY by the owner of Port Marché. It is never shown on your listings or to other users — they see your name, your general location, and your WhatsApp number when you do business together.",
+    photos: "Live photos of the goods (tap to take, up to 8)", video: "Live video of the goods (optional, max 10 MB)",
+    live_rule: "LIVE PICTURES RULE: your photos and video must be taken live, right now, in front of the goods as they sit in the container or at the port. No old photos, no downloaded photos.",
+    live_attest: "I confirm these pictures were taken live, in front of the goods.",
+    err_location: "Enter your location (city / region, country).", err_address: "Enter your exact address (seen only by the owner).",
+    err_media_size: "File too large: photos max 2 MB, video max 10 MB.", err_media_type: "That file is not accepted. Take the photo or video live with the camera.",
+    err_media_limit: "Maximum 8 photos and 1 video per listing.", uploading: "Uploading pictures…",
+    sellforyou_title: "Sell-for-You — 20%",
+    sellforyou_text: "Can't find a buyer? Ask Port Marché to sell the container for you: we sell it, we keep 20% of the sale price, and you receive 80%. Only with your agreement.",
+    sellforyou_cta: "Sell it for me — 20%", sellforyou_badge: "Sold by Port Marché for the seller",
+    sellforyou_active: "Request received: Port Marché is selling this container for you (20%). Please also confirm on WhatsApp.",
+    cargo_lot: "Small lot"
   }
 };
 const CATS = { 'Solar panels': ['Panneaux solaires', 'Solar panels'], 'Cars': ['Voitures', 'Cars'], 'Furniture': ['Meubles', 'Furniture'], 'Appliances': ['Électroménager', 'Appliances'], 'Clothing / shoes': ['Vêtements / chaussures', 'Clothing / shoes'], 'Food': ['Alimentation', 'Food'], 'Building materials': ['Matériaux de construction', 'Building materials'], 'Auto parts': ['Pièces auto', 'Auto parts'], 'Mixed / misc': ['Mixte / divers', 'Mixed / misc'] };
-const LOADS = { whole: 'load_whole', half: 'load_half', other: 'load_other' };
+const LOADS = { whole: 'load_whole', half: 'load_half', other: 'load_other', lot: 'load_lot' };
 
 let lang = localStorage.getItem('pm_lang') || 'fr';
 let META = { ports: [], categories: [] };
@@ -168,7 +198,7 @@ async function api(path, opts = {}) {
 }
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.hidden = false; setTimeout(() => el.hidden = true, 2600); }
 function errText(e) {
-  return { full_name: t('err_name'), phone: t('err_phone'), fields: t('err_fields'), password: t('err_password'), business_since: t('err_year'), exists: t('err_exists'), login: t('err_login') }[e.code] || t('err_generic');
+  return { full_name: t('err_name'), phone: t('err_phone'), fields: t('err_fields'), password: t('err_password'), business_since: t('err_year'), exists: t('err_exists'), login: t('err_login'), location: t('err_location'), address: t('err_address'), media_size: t('err_media_size'), media_type: t('err_media_type'), media_limit: t('err_media_limit'), too_large: t('err_media_size') }[e.code] || t('err_generic');
 }
 function showFormError(form, e) { const el = form.querySelector('.form-error'); if (el) { el.textContent = errText(e); el.hidden = false; } else toast(errText(e)); }
 
@@ -239,6 +269,15 @@ function syncGuestFields() {
 }
 
 /* ---------- cards ---------- */
+const coverPhoto = r => (r.media || []).find(m => m.kind === 'photo');
+function coverHTML(r) { const c = coverPhoto(r); return c ? `<img class="cover-img" src="${esc(c.url)}" alt="" loading="lazy">` : ''; }
+function galleryHTML(r) {
+  const media = r.media || [];
+  if (!media.length) return '';
+  return `<div class="gallery">` + media.map(m => m.kind === 'video'
+    ? `<video controls preload="metadata" src="${esc(m.url)}"></video>`
+    : `<a href="${esc(m.url)}" target="_blank" rel="noopener"><img src="${esc(m.url)}" alt="" loading="lazy"></a>`).join('') + `</div>`;
+}
 function daysBadge(r) {
   if (r.days_left > 0) return `<span class="badge days">J-${r.days_left} · ${esc(t('arrives_in'))} ${r.days_left} ${esc(t('days'))}</span>`;
   if (r.days_left === 0) return `<span class="badge days">${esc(t('today'))}</span>`;
@@ -248,8 +287,10 @@ function listingCard(r, isAuction) {
   const port = META.ports.find(p => p.city === r.port);
   if (isAuction) {
     return `<article class="item">
+    ${coverHTML(r)}
     <div class="badges"><span class="badge auction">${esc(t('by_port'))} ${esc(r.port)}</span>${daysBadge(r)}<span class="badge">${esc(t(LOADS[r.load_type] || 'load_whole'))}</span><span class="badge">${esc(CATS[r.category] ? CATS[r.category][lang === 'fr' ? 0 : 1] : r.category)}</span></div>
     <h3>${esc(r.title)}</h3>
+    ${galleryHTML(r)}
     ${r.contents ? `<p class="meta">${esc(r.contents)}</p>` : ''}
     <p class="meta"><b>${esc(r.port)}</b> · ${esc(t('arrival'))} : ${esc(r.arrival_date)}<br>
     ${r.weight ? `${esc(t('weight'))} : <b>${esc(r.weight)}</b> · ` : ''}${r.freight ? `${esc(t('freight'))} : <b>${esc(r.freight)}</b>` : ''}</p>
@@ -265,7 +306,8 @@ function listingCard(r, isAuction) {
   /* Seller listings are TEASERS in public: what it is, port, countdown, headline price.
      Full contents, cost breakdown and seller contact live in the detail view (members). */
   return `<article class="item">
-    <div class="badges">${r.featured ? `<span class="badge featured">${esc(t('featured'))}</span>` : ''}${r.boosted ? `<span class="badge sellfast">${esc(t('sell_fast'))}</span>` : ''}${daysBadge(r)}<span class="badge">${esc(t(LOADS[r.load_type] || 'load_whole'))}</span><span class="badge">${esc(CATS[r.category] ? CATS[r.category][lang === 'fr' ? 0 : 1] : r.category)}</span>${levelBadge(r.seller_level)}</div>
+    ${coverHTML(r)}
+    <div class="badges">${r.featured ? `<span class="badge featured">${esc(t('featured'))}</span>` : ''}${r.boosted ? `<span class="badge sellfast">${esc(t('sell_fast'))}</span>` : ''}${r.sell_for_you ? `<span class="badge sellforyou">${esc(t('sellforyou_badge'))}</span>` : ''}${daysBadge(r)}<span class="badge">${esc(t(LOADS[r.load_type] || 'load_whole'))}</span><span class="badge">${esc(CATS[r.category] ? CATS[r.category][lang === 'fr' ? 0 : 1] : r.category)}</span>${levelBadge(r.seller_level)}</div>
     <h3>${esc(r.title)}</h3>
     <p class="meta"><b>${esc(r.port)}</b> · ${esc(t('arrival'))} : ${esc(r.arrival_date)}</p>
     ${ratingLine(r.seller_rating)}
@@ -288,7 +330,7 @@ function deliveryCard(r) {
     ${r.move_date ? `<p class="meta">${esc(t('date'))} : <b>${esc(r.move_date)}</b></p>` : ''}
     ${r.price ? `<div class="price">${esc(r.price)}</div>` : ''}
     ${ratingLine(r.poster_rating)}
-    ${!locked && r.name ? `<p class="meta"><b>${esc(r.name)}</b></p>` : ''}
+    ${!locked && r.name ? `<p class="meta"><b>${esc(r.name)}</b>${r.poster_company ? ' · ' + esc(r.poster_company) : ''}${r.poster_location ? '<br>' + esc(r.poster_location) : ''}</p>` : ''}
     <div class="spacer"></div>
     <div class="card-actions">
       ${locked
@@ -446,15 +488,23 @@ async function openDetail(id) {
         <h4>${esc(t('service_title'))}</h4>
         <p class="small">${esc(t('service_text'))}</p>
         ${(ME && ME.service && ME.service.active) ? `<p class="small ok">${esc(t('service_active'))}</p>` : `<button class="btn btn-outline-dark" id="btn-service-go">${esc(t('service_cta'))}</button>`}
+      </div>
+      <div class="promo-box">
+        <h4>${esc(t('sellforyou_title'))}</h4>
+        <p class="small">${esc(t('sellforyou_text'))}</p>
+        ${r.sell_for_you ? `<p class="small ok">${esc(t('sellforyou_active'))}</p>` : `<button class="btn btn-rust" id="btn-sellforyou">${esc(t('sellforyou_cta'))}</button>`}
+        <p class="small muted" id="sfy-msg"></p>
       </div>`;
     }
     box.innerHTML = `<h3>${esc(r.title)}</h3>
       <div class="badges">${r.featured ? `<span class="badge featured">${esc(t('featured'))}</span>` : ''}${r.boosted ? `<span class="badge sellfast">${esc(t('sell_fast'))}</span>` : ''}${daysBadge(r)}<span class="badge">${esc(t(LOADS[r.load_type] || 'load_whole'))}</span><span class="badge">${esc(CATS[r.category] ? CATS[r.category][lang === 'fr' ? 0 : 1] : r.category)}</span>${levelBadge(r.seller_level)}</div>
       <p class="meta"><b>${esc(r.port)}</b> · ${esc(t('arrival'))} : ${esc(r.arrival_date)}</p>
+      ${galleryHTML(r)}
       ${r.contents ? `<p><b>${esc(t('contents'))}</b><br>${esc(r.contents)}</p>` : ''}
       <p class="meta">${r.weight ? `${esc(t('weight'))} : <b>${esc(r.weight)}</b><br>` : ''}${r.freight ? `${esc(t('freight'))} : <b>${esc(r.freight)}</b>` : ''}</p>
       ${r.price ? `<div class="price">${esc(r.price)}</div>` : ''}
-      <p class="meta">${esc(t('seller'))} : <b>${esc(r.seller_name)}</b></p>
+      <p class="meta">${esc(t('seller'))} : <b>${esc(r.seller_name)}</b>${r.seller_company ? ' · ' + esc(r.seller_company) : ''}${r.seller_location ? '<br>' + esc(r.seller_location) : ''}</p>
+      ${r.sell_for_you && !r.mine ? `<p><span class="badge sellforyou">${esc(t('sellforyou_badge'))}</span></p>` : ''}
       ${ratingLine(r.seller_rating)}
       <div class="card-actions"><a class="wa-btn" href="${waLink(r.seller_phone, t('wa_listing') + r.title)}" target="_blank" rel="noopener">${esc(t('contact_wa'))}</a></div>
       ${extra}
@@ -463,6 +513,15 @@ async function openDetail(id) {
     if (bp) bp.onclick = async () => {
       try { await api('/api/listings/' + r.id + '/promote', { method: 'POST', body: '{}' }); }
       catch (e) { if (e.code === 'payments_not_configured') $('#promo-msg').innerHTML = `${esc(t('pay_not_ready'))} <a href="${waLink('19298773979', 'Port Marché promotion $5 — listing #' + r.id)}" target="_blank" rel="noopener">WhatsApp Top1 Energy</a>`; else toast(errText(e)); }
+    };
+    const sfy = $('#btn-sellforyou');
+    if (sfy) sfy.onclick = async () => {
+      try {
+        await api('/api/listings/' + r.id + '/sell-for-you', { method: 'POST', body: '{}' });
+        sfy.outerHTML = `<p class="small ok">${esc(t('sellforyou_active'))}</p>`;
+        $('#sfy-msg').innerHTML = `<a href="${waLink('19298773979', 'Port Marché Sell-for-You 20% — listing #' + r.id + ' : ' + r.title)}" target="_blank" rel="noopener">WhatsApp Top1 Energy (929) 877-3979</a>`;
+        refreshAll();
+      } catch (e) { toast(errText(e)); }
     };
     const sg = $('#btn-service-go');
     if (sg) sg.onclick = () => { $('#modal-detail').hidden = true; document.querySelector('[data-tab="account"]').click(); };
@@ -492,14 +551,78 @@ document.addEventListener('click', e => {
 
 /* ---------- posting ---------- */
 function formData(form) { return Object.fromEntries(new FormData(form).entries()); }
+/* LIVE PICTURES: the file inputs open the camera (capture="environment").
+ * Each tap adds one live photo, so sellers can take several in a row in
+ * front of the goods. Photos are downscaled in the browser before upload. */
+let pendingPhotos = [];   // data URLs
+let pendingVideo = null;  // data URL
+function renderThumbs() {
+  $('#photo-thumbs').innerHTML = pendingPhotos.map((src, i) =>
+    `<span class="thumb"><img src="${src}" alt=""><button type="button" class="thumb-x" data-thumb-remove="${i}">×</button></span>`).join('');
+  $('#video-name').textContent = pendingVideo ? '✓ ' + t('video') : '';
+}
+document.addEventListener('click', e => {
+  const x = e.target.closest('[data-thumb-remove]');
+  if (x) { pendingPhotos.splice(Number(x.dataset.thumbRemove), 1); renderThumbs(); }
+});
+function readAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const rd = new FileReader();
+    rd.onload = () => resolve(rd.result);
+    rd.onerror = reject;
+    rd.readAsDataURL(file);
+  });
+}
+async function photoToDataURL(file) {
+  const raw = await readAsDataURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = raw; });
+    const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+    if (scale === 1 && raw.length < 1.4e6) return raw;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.82);
+  } catch { return raw; }
+}
+$('#in-photos').addEventListener('change', async e => {
+  for (const file of e.target.files) {
+    if (pendingPhotos.length >= 8) { toast(t('err_media_limit')); break; }
+    if (!file.type.startsWith('image/')) { toast(t('err_media_type')); continue; }
+    const url = await photoToDataURL(file);
+    if (!/^data:image\/(jpeg|png|webp);base64,/.test(url)) { toast(t('err_media_type')); continue; }
+    if (url.length > 2.8e6) { toast(t('err_media_size')); continue; }
+    pendingPhotos.push(url);
+  }
+  e.target.value = '';
+  renderThumbs();
+});
+$('#in-video').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (!file.type.startsWith('video/')) { toast(t('err_media_type')); return; }
+  if (file.size > 10e6) { toast(t('err_media_size')); return; }
+  pendingVideo = await readAsDataURL(file);
+  if (!/^data:video\/(mp4|webm|quicktime);base64,/.test(pendingVideo)) { pendingVideo = null; toast(t('err_media_type')); return; }
+  renderThumbs();
+});
 $('#form-listing').addEventListener('submit', async e => {
   e.preventDefault();
   const form = e.target, b = formData(form);
   b.kind = b.is_auction ? 'auction' : 'container';
   b.port = composePort(b.port, b.port_custom_name, b.port_custom_country);
-  delete b.port_custom_name; delete b.port_custom_country;
+  b.live_attested = !!b.live_attested;
+  delete b.port_custom_name; delete b.port_custom_country; delete b.is_auction;
   try {
-    await api('/api/listings', { method: 'POST', body: JSON.stringify(b) });
+    const { id } = await api('/api/listings', { method: 'POST', body: JSON.stringify(b) });
+    const media = [...pendingPhotos, ...(pendingVideo ? [pendingVideo] : [])];
+    if (media.length) toast(t('uploading'));
+    for (const data_url of media) {
+      await api('/api/listings/' + id + '/media', { method: 'POST', body: JSON.stringify({ data_url }) });
+    }
+    pendingPhotos = []; pendingVideo = null; renderThumbs();
     form.reset(); $('#modal-listing').hidden = true; toast(t('published')); refreshAll();
   } catch (err) { showFormError(form, err); }
 });
@@ -531,6 +654,7 @@ async function loadAccount() {
     syncGuestFields();
     if (ME) {
       $('#acc-name').textContent = ME.full_name;
+      $('#acc-company').textContent = [ME.company_name, ME.location].filter(Boolean).join(' · ');
       $('#acc-phone').textContent = ME.phone;
       const tr = ME.trust;
       $('#acc-trust').innerHTML = tr ? `${levelBadge(tr.level)} <span class="small muted">${esc(t('trust'))}${tr.since ? ' · ' + esc(t('in_business_since')) + ' ' + tr.since : ''} · ${tr.activity} ${esc(t('posts_on_platform'))}</span>` : '';
@@ -542,6 +666,7 @@ async function loadAccount() {
         svc.innerHTML = ME.service && ME.service.active
           ? `<h3>${esc(t('service_title'))}</h3><p><span class="badge level level-platinum">${esc(t('service_active'))}</span> <span class="small muted">${esc(t('service_until'))} ${esc(String(ME.service.until || '').slice(0, 10))}</span></p><p class="small">${esc(t('service_text'))}</p>`
           : `<h3>${esc(t('service_title'))}</h3><p class="small">${esc(t('service_text'))}</p><button class="btn btn-rust" id="btn-service">${esc(t('service_cta'))}</button> <span class="small muted" id="service-msg"></span>`;
+        svc.innerHTML += `<div class="promo-box"><h4>${esc(t('sellforyou_title'))}</h4><p class="small">${esc(t('sellforyou_text'))}</p><a class="wa-btn" href="${waLink('19298773979', 'Port Marché Sell-for-You 20% — please sell my container for me')}" target="_blank" rel="noopener">${esc(t('sellforyou_cta'))}</a></div>`;
         const sb = $('#btn-service');
         if (sb) sb.onclick = async () => {
           try { await api('/api/service/checkout', { method: 'POST', body: '{}' }); }
@@ -549,7 +674,12 @@ async function loadAccount() {
         };
       }
       const pf = $('#form-profile');
-      if (pf && ME.service) { pf.business_type.value = ME.service.business_type || ''; pf.needs.value = ME.service.needs || ''; }
+      if (pf) {
+        pf.company_name.value = ME.company_name || '';
+        pf.location.value = ME.location || '';
+        pf.address.value = ME.address || '';
+        if (ME.service) { pf.business_type.value = ME.service.business_type || ''; pf.needs.value = ME.service.needs || ''; }
+      }
       const fbZone = $('#my-feedback');
       if (fbZone) {
         const s = data.feedback_summary;

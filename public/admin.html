@@ -67,9 +67,20 @@
   <button class="btn btn-outline-dark" onclick="loadServiceMembers()">Load active service members</button>
   <div id="service-list" class="grid" style="margin-top:12px"></div>
   <p class="muted small">Online card payment (Stripe) can be connected later for all paid items; until then, activate here after collecting payment any other way.</p>
+
+  <h2 class="subhead">Sell-for-You requests (Port Marché sells it — 20%)</h2>
+  <button class="btn btn-outline-dark" onclick="loadSellForYou()">Load sell-for-you requests</button>
+  <div id="sfy-list" class="grid" style="margin-top:12px"></div>
+  <p class="muted small">These sellers asked Port Marché to sell their container for them: Port Marché keeps 20% of the sale price, the seller receives 80%, by agreement. Work these leads and confirm the agreement on WhatsApp.</p>
+
+  <h2 class="subhead">Members (owner only — exact addresses show here only)</h2>
+  <button class="btn btn-outline-dark" onclick="loadMembers()">Load members</button>
+  <div id="members-list" class="grid" style="margin-top:12px"></div>
+  <p class="muted small">Privacy rule: exact addresses are visible only to you, the platform owner. Other users see only the member's name/company, general location, and WhatsApp number.</p>
 </main>
 <script>
 const key = () => document.getElementById('key').value;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const H = () => ({ 'Content-Type': 'application/json', 'X-Admin-Key': key() });
 async function loadPorts() {
   const meta = await (await fetch('/api/meta')).json();
@@ -122,7 +133,7 @@ async function loadBoosted() {
   if (!r.ok) { box.innerHTML = '<p class="err">Enter the admin key first.</p>'; return; }
   const { boosted } = await r.json();
   box.innerHTML = boosted.map(x => `<article class="item"><h3>#${x.id} — ${x.title}</h3>
-    <p class="meta">${x.port} · ${x.price || ''} · arrives ${x.arrival_date}<br>Seller: <b>${x.seller_name}</b> — ${x.seller_phone}<br>Boosted: ${String(x.boosted_at).slice(0, 10)}</p>
+    <p class="meta">${x.port} · ${x.price || ''} · arrives ${x.arrival_date}<br>Seller: <b>${esc(x.seller_name)}</b>${x.seller_company ? ' · ' + esc(x.seller_company) : ''} — ${esc(x.seller_phone)}${x.seller_location ? '<br>' + esc(x.seller_location) : ''}${x.seller_address ? '<br>Address (owner only): ' + esc(x.seller_address) : ''}<br>Boosted: ${String(x.boosted_at).slice(0, 10)}</p>
     <div class="card-actions"><a class="wa-btn" href="https://wa.me/${String(x.seller_phone).replace(/\D/g, '')}" target="_blank" rel="noopener">WhatsApp seller</a></div></article>`).join('') || '<p class="muted">No boosted listings.</p>';
 }
 document.getElementById('service-form').addEventListener('submit', async e => {
@@ -140,7 +151,7 @@ async function loadServiceMembers() {
   if (!r.ok) { box.innerHTML = '<p class="err">Enter the admin key first.</p>'; return; }
   const { members } = await r.json();
   box.innerHTML = members.map(m => `<article class="item"><h3>${m.full_name}</h3>
-    <p class="meta">${m.phone} · service until ${String(m.service_until).slice(0, 10)}<br>Business: ${m.business_type || '—'}<br>Needs: ${m.needs || '—'}<br>Live listings: ${m.listings.length}</p>
+    <p class="meta">${esc(m.phone)}${m.company_name ? ' · ' + esc(m.company_name) : ''} · service until ${String(m.service_until).slice(0, 10)}${m.location ? '<br>' + esc(m.location) : ''}${m.address ? '<br>Address (owner only): ' + esc(m.address) : ''}<br>Business: ${esc(m.business_type || '—')}<br>Needs: ${esc(m.needs || '—')}<br>Live listings: ${m.listings.length}</p>
     ${m.listings.map(l => `<p class="meta">#${l.id} ${l.title} — ${l.port} · ${l.price || ''} · ${l.arrival_date}${l.boosted ? ' · SELL FAST' : ''}</p>`).join('')}
     <div class="card-actions"><a class="wa-btn" href="https://wa.me/${String(m.phone).replace(/\D/g, '')}" target="_blank" rel="noopener">WhatsApp member</a></div></article>`).join('') || '<p class="muted">No active service members.</p>';
 }
@@ -153,6 +164,24 @@ document.getElementById('member-form').addEventListener('submit', async e => {
   msg.className = r.ok ? 'ok' : 'err';
   msg.textContent = r.ok ? 'Membership active until ' + String(d.membership_until).slice(0, 10) : 'Failed — check the admin key and that the user signed up with that number.';
 });
+async function loadSellForYou() {
+  const r = await fetch('/api/admin/sell-for-you', { headers: H() });
+  const box = document.getElementById('sfy-list');
+  if (!r.ok) { box.innerHTML = '<p class="err">Enter the admin key first.</p>'; return; }
+  const { requests } = await r.json();
+  box.innerHTML = requests.map(x => `<article class="item"><h3>#${x.id} — ${esc(x.title)}</h3>
+    <p class="meta">${esc(x.port)} · ${esc(x.price || '')} · arrives ${esc(x.arrival_date)} · ${esc(x.load_type)}<br>Seller: <b>${esc(x.seller_name)}</b>${x.seller_company ? ' · ' + esc(x.seller_company) : ''} — ${esc(x.seller_phone)}${x.seller_location ? '<br>' + esc(x.seller_location) : ''}${x.seller_address ? '<br>Address (owner only): ' + esc(x.seller_address) : ''}<br>Asked: ${String(x.sell_for_you_at || '').slice(0, 10)} · Port Marché keeps 20%, seller receives 80%</p>
+    <div class="card-actions"><a class="wa-btn" href="https://wa.me/${String(x.seller_phone).replace(/\D/g, '')}" target="_blank" rel="noopener">WhatsApp seller</a></div></article>`).join('') || '<p class="muted">No sell-for-you requests yet.</p>';
+}
+async function loadMembers() {
+  const r = await fetch('/api/admin/members', { headers: H() });
+  const box = document.getElementById('members-list');
+  if (!r.ok) { box.innerHTML = '<p class="err">Enter the admin key first.</p>'; return; }
+  const { members } = await r.json();
+  box.innerHTML = members.map(m => `<article class="item"><h3>${esc(m.full_name)}${m.company_name ? ' · ' + esc(m.company_name) : ''}</h3>
+    <p class="meta">${esc(m.phone)}${m.location ? '<br>' + esc(m.location) : ''}${m.address ? '<br>Address (owner only): <b>' + esc(m.address) + '</b>' : ''}<br>Business: ${esc(m.business_type || '—')} · since ${esc(m.business_since || '—')}<br>Needs: ${esc(m.needs || '—')}<br>Listings: ${m.listings} · member since ${String(m.member_since || m.created_at || '').slice(0, 10)}</p>
+    <div class="card-actions"><a class="wa-btn" href="https://wa.me/${String(m.phone).replace(/\D/g, '')}" target="_blank" rel="noopener">WhatsApp member</a></div></article>`).join('') || '<p class="muted">No members yet.</p>';
+}
 loadPorts(); loadNews();
 </script>
 </body>

@@ -113,7 +113,11 @@
         <form id="form-signup" class="stack">
           <h3 data-i18n="signup">Create a free account</h3>
           <label><span data-i18n="full_name">Full name (first and last name)</span><input name="full_name" placeholder="e.g. Awa Ndiaye" required></label>
+          <label><span data-i18n="company_name">Company name (if you have one)</span><input name="company_name" maxlength="120" placeholder="e.g. Ndiaye Trading SARL"></label>
           <label><span data-i18n="phone">WhatsApp number (with country code)</span><input name="phone" inputmode="tel" placeholder="+221 77 000 00 00" required></label>
+          <label><span data-i18n="location">Your location (city / region, country)</span><input name="location" maxlength="120" placeholder="e.g. Dakar, Senegal" required></label>
+          <label><span data-i18n="address">Exact address</span><input name="address" maxlength="300" placeholder="e.g. 12 Rue 10, Pikine, Dakar" required></label>
+          <p class="small muted" data-i18n="address_privacy">Your exact address is seen ONLY by the owner of Port Marché. It is never shown on your listings or to other users — they see your name, your general location, and your WhatsApp number when you do business together.</p>
           <label><span data-i18n="business_since">Year your business started</span><input name="business_since" type="number" min="1950" max="2026" placeholder="e.g. 2015" required></label>
           <label><span data-i18n="business_type_q">What kind of business do you do?</span><input name="business_type" maxlength="200"></label>
           <label><span data-i18n="needs_q">What do you need?</span><input name="needs" maxlength="500"></label>
@@ -129,6 +133,7 @@
       <div class="card account-head">
         <div>
           <h3 id="acc-name"></h3>
+          <p class="muted" id="acc-company"></p>
           <p class="muted" id="acc-phone"></p>
           <p id="acc-trust"></p>
           <p id="acc-member"></p>
@@ -138,6 +143,10 @@
       <div id="acc-service" class="card" style="margin-top:14px"></div>
       <form id="form-profile" class="card stack" style="margin-top:14px">
         <h3 data-i18n="profile_title">My business</h3>
+        <label><span data-i18n="company_name">Company name (if you have one)</span><input name="company_name" maxlength="120"></label>
+        <label><span data-i18n="location">Your location (city / region, country)</span><input name="location" maxlength="120" placeholder="e.g. Dakar, Senegal"></label>
+        <label><span data-i18n="address">Exact address</span><input name="address" maxlength="300"></label>
+        <p class="small muted" data-i18n="address_privacy">Your exact address is seen ONLY by the owner of Port Marché. It is never shown on your listings or to other users — they see your name, your general location, and your WhatsApp number when you do business together.</p>
         <label><span data-i18n="business_type_q">What kind of business do you do?</span><input name="business_type" maxlength="200" placeholder="e.g. Used cars import, solar panels wholesale…"></label>
         <label><span data-i18n="needs_q">What do you need?</span><textarea name="needs" rows="2" maxlength="500" placeholder="e.g. I need buyers in Dakar for 500W panels…"></textarea></label>
         <button class="btn btn-rust" type="submit" data-i18n="save_profile">Save</button>
@@ -178,7 +187,9 @@
           <option value="whole" data-i18n="load_whole">Whole container</option>
           <option value="half" data-i18n="load_half">Half container</option>
           <option value="other" data-i18n="load_other">Other load (cars, mixed cargo…)</option>
+          <option value="lot" data-i18n="load_lot">Small lot at the port (a few items)</option>
         </select></label>
+      <p class="small muted" data-i18n="lot_hint">Small lot: even a couple of items sitting at the port can be listed for a buyer to come and buy — wholesale and international goods, not store stock. If the goods are already at the port, put today's date as the arrival date.</p>
       <label><span data-i18n="contents">Contents</span><textarea name="contents" rows="3" placeholder="What is inside, quantities, condition…"></textarea></label>
       <div class="row2">
         <label><span data-i18n="weight">Weight</span><input name="weight" placeholder="e.g. 24 t"></label>
@@ -187,6 +198,16 @@
       <div class="row2">
         <label><span data-i18n="price">Price</span><input name="price" placeholder="e.g. $6,500"></label>
         <label><span data-i18n="arrival">Arrival date</span><input name="arrival_date" type="date" required></label>
+      </div>
+      <div class="live-box">
+        <p class="live-rule" data-i18n="live_rule">LIVE PICTURES RULE: your photos and video must be taken live, right now, in front of the goods as they sit in the container or at the port. No old photos, no downloaded photos.</p>
+        <label><span data-i18n="photos">Live photos of the goods (tap to take, up to 8)</span>
+          <input type="file" id="in-photos" accept="image/*" capture="environment" multiple></label>
+        <div id="photo-thumbs" class="thumbs"></div>
+        <label><span data-i18n="video">Live video of the goods (optional, max 10 MB)</span>
+          <input type="file" id="in-video" accept="video/*" capture="environment"></label>
+        <p class="small muted" id="video-name"></p>
+        <label class="checkline"><input type="checkbox" name="live_attested" id="in-live-attest" required> <span data-i18n="live_attest">I confirm these pictures were taken live, in front of the goods.</span></label>
       </div>
       <div class="guest-fields">
         <label><span data-i18n="full_name">Full name (first and last name)</span><input name="seller_name"></label>
@@ -235,6 +256,7 @@
           <option value="Whole container" data-i18n="load_whole">Whole container</option>
           <option value="Half container" data-i18n="load_half">Half container</option>
           <option value="Cars" data-i18n="cargo_cars">Cars</option>
+          <option value="Small lot" data-i18n="cargo_lot">Small lot</option>
           <option value="Other cargo" data-i18n="cargo_other">Other cargo</option>
         </select></label>
       <label><span data-i18n="details">Details</span><textarea name="details" rows="3" placeholder="Capacity, timing, route notes…"></textarea></label>
