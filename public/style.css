@@ -119,6 +119,9 @@ footer{background:#1c1917;color:#e7e5e4;margin-top:10px}
 .foot-brand{font-weight:900;font-size:1.15rem;color:#fff}
 footer a{color:#fdba74}
 footer .policy{color:#a8a29e}
+.usa-source{border:1px solid rgba(231,229,228,.25);border-left:4px solid var(--gold);border-radius:12px;background:rgba(255,255,255,.06);padding:16px 18px;margin:20px 0}
+.usa-source h3{color:#fff;margin:0 0 8px;font-size:1.1rem}
+.usa-source p{color:#e7e5e4;line-height:1.55;margin:0}
 
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1c1917;color:#fff;padding:12px 20px;border-radius:999px;font-weight:700;z-index:99;box-shadow:0 6px 24px rgba(0,0,0,.3)}
 
