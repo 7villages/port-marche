@@ -80,6 +80,15 @@ db.exec(`
     poster_token TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  CREATE TABLE IF NOT EXISTS media (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    listing_id INTEGER NOT NULL REFERENCES listings(id),
+    kind TEXT NOT NULL,                                -- photo | video
+    filename TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    size INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 
 const PORTS = [
@@ -133,10 +142,20 @@ try {
   if (!cols.includes('service_until')) db.exec('ALTER TABLE users ADD COLUMN service_until TEXT');
   if (!cols.includes('business_type')) db.exec('ALTER TABLE users ADD COLUMN business_type TEXT');
   if (!cols.includes('needs')) db.exec('ALTER TABLE users ADD COLUMN needs TEXT');
+  /* PRIVACY RULE (owner, 2026-12-14): members give company name or full name
+   * + general location; the exact street address is collected but visible
+   * ONLY to the platform owner (admin routes + the member's own account
+   * view). It must never appear in listing/delivery/feedback responses. */
+  if (!cols.includes('company_name')) db.exec('ALTER TABLE users ADD COLUMN company_name TEXT');
+  if (!cols.includes('location')) db.exec('ALTER TABLE users ADD COLUMN location TEXT');
+  if (!cols.includes('address')) db.exec('ALTER TABLE users ADD COLUMN address TEXT');
   const lcols = db.prepare('PRAGMA table_info(listings)').all().map(c => c.name);
   if (!lcols.includes('featured_until')) db.exec('ALTER TABLE listings ADD COLUMN featured_until TEXT');
   if (!lcols.includes('boosted')) db.exec('ALTER TABLE listings ADD COLUMN boosted INTEGER NOT NULL DEFAULT 0');
   if (!lcols.includes('boosted_at')) db.exec('ALTER TABLE listings ADD COLUMN boosted_at TEXT');
+  if (!lcols.includes('live_attested')) db.exec('ALTER TABLE listings ADD COLUMN live_attested INTEGER NOT NULL DEFAULT 0');
+  if (!lcols.includes('sell_for_you')) db.exec('ALTER TABLE listings ADD COLUMN sell_for_you INTEGER NOT NULL DEFAULT 0');
+  if (!lcols.includes('sell_for_you_at')) db.exec('ALTER TABLE listings ADD COLUMN sell_for_you_at TEXT');
 } catch (e) { console.error('migration', e); }
 
 /* ---------- membership: $5/year full access ----------
@@ -153,6 +172,29 @@ function memberStatus(userId) {
   const until = [u.free_until, u.membership_until].filter(d => d && new Date(d) > now).sort().pop() || null;
   return { member: free || paid, until, free, free_until: u.free_until || null, membership_until: u.membership_until || null, member_since: u.member_since || null };
 }
+/* ---------- listing media: LIVE photos + video of the goods ----------
+ * Owner rule (2026-12-14): photos must be taken live, in front of the
+ * goods, at posting time — no old or downloaded photos. The posting form
+ * opens the camera (capture) and the seller attests to the rule; files are
+ * stored under DATA_DIR/media and served read-only at /media/<file>. */
+const MEDIA_DIR = path.join(DATA_DIR, 'media');
+fs.mkdirSync(MEDIA_DIR, { recursive: true });
+function mediaFor(listingId) {
+  return db.prepare('SELECT id, kind, filename FROM media WHERE listing_id = ? ORDER BY id ASC').all(listingId)
+    .map(m => ({ id: m.id, kind: m.kind, url: '/media/' + m.filename }));
+}
+/* General seller identity other users may see: company + city/region.
+ * The exact address column is deliberately never selected here. */
+function sellerPublic(userId) {
+  if (!userId) return { seller_company: null, seller_location: null };
+  const u = db.prepare('SELECT company_name, location FROM users WHERE id = ?').get(userId);
+  return { seller_company: (u && u.company_name) || null, seller_location: (u && u.location) || null };
+}
+function posterPublic(userId) {
+  if (!userId) return { poster_company: null, poster_location: null };
+  const u = db.prepare('SELECT company_name, location FROM users WHERE id = ?').get(userId);
+  return { poster_company: (u && u.company_name) || null, poster_location: (u && u.location) || null };
+}
 function viewerIsMember(req) {
   const u = currentUser(req);
   return u ? memberStatus(u.id).member : false;
@@ -163,14 +205,19 @@ function viewerIsMember(req) {
  * they are never sent to a non-member client. Owners always see their own. */
 function listingView(req, r) {
   const full = viewerIsMember(req) || ownsRow(req, r);
-  const base = { id: r.id, kind: r.kind, title: r.title, category: r.category, port: r.port, price: r.price, arrival_date: r.arrival_date, load_type: r.load_type, days_left: daysUntil(r.arrival_date), mine: ownsRow(req, r), seller_level: levelOf(r), seller_rating: r.user_id ? feedbackSummary(r.user_id) : null, featured: isFeatured(r), boosted: !!r.boosted, locked: !full };
-  if (full) return { ...base, contents: r.contents, weight: r.weight, freight: r.freight, seller_name: r.seller_name, seller_phone: r.seller_phone, seller_user_id: r.user_id || null };
-  return { ...base, contents: null, weight: null, freight: null, seller_name: null, seller_phone: null, seller_user_id: null };
+  const base = { id: r.id, kind: r.kind, title: r.title, category: r.category, port: r.port, price: r.price, arrival_date: r.arrival_date, load_type: r.load_type, days_left: daysUntil(r.arrival_date), mine: ownsRow(req, r), seller_level: levelOf(r), seller_rating: r.user_id ? feedbackSummary(r.user_id) : null, featured: isFeatured(r), boosted: !!r.boosted, sell_for_you: !!r.sell_for_you, media: mediaFor(r.id), locked: !full };
+  if (full) return { ...base, contents: r.contents, weight: r.weight, freight: r.freight, seller_name: r.seller_name, seller_phone: r.seller_phone, seller_user_id: r.user_id || null, ...sellerPublic(r.user_id) };
+  return { ...base, contents: null, weight: null, freight: null, seller_name: null, seller_phone: null, seller_user_id: null, seller_company: null, seller_location: null };
+}
+/* Port auctions are the ports' own public sales: shown in full, but still
+ * through an explicit field list — never spread the raw row. */
+function auctionView(req, r) {
+  return { id: r.id, kind: r.kind, title: r.title, category: r.category, port: r.port, contents: r.contents, weight: r.weight, freight: r.freight, price: r.price, arrival_date: r.arrival_date, load_type: r.load_type, seller_name: r.seller_name, seller_phone: r.seller_phone, days_left: daysUntil(r.arrival_date), mine: ownsRow(req, r), seller_level: levelOf(r), media: mediaFor(r.id), locked: false };
 }
 function deliveryView(req, r) {
   const full = viewerIsMember(req) || ownsRow(req, r);
   const base = { id: r.id, kind: r.kind, from_port: r.from_port, to_port: r.to_port, vehicle_type: r.vehicle_type, cargo_type: r.cargo_type, details: full ? r.details : null, price: r.price, move_date: r.move_date, mine: ownsRow(req, r), poster_level: levelOf(r), poster_rating: r.user_id ? feedbackSummary(r.user_id) : null, locked: !full };
-  return full ? { ...base, name: r.name, phone: r.phone, poster_user_id: r.user_id || null } : { ...base, name: null, phone: null, poster_user_id: null };
+  return full ? { ...base, name: r.name, phone: r.phone, poster_user_id: r.user_id || null, ...posterPublic(r.user_id) } : { ...base, name: null, phone: null, poster_user_id: null, poster_company: null, poster_location: null };
 }
 
 /* ---------- trust levels: Member / Silver / Gold / Platinum ----------
@@ -238,7 +285,7 @@ function parseCookies(req) {
 function currentUser(req) {
   const token = parseCookies(req).pm_session;
   if (!token) return null;
-  const row = db.prepare('SELECT u.id, u.full_name, u.phone FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?').get(token);
+  const row = db.prepare('SELECT u.id, u.full_name, u.phone, u.company_name, u.location, u.address FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?').get(token);
   return row || null;
 }
 function serviceStatus(userId) {
@@ -246,10 +293,13 @@ function serviceStatus(userId) {
   if (!u) return { active: false, until: null, business_type: '', needs: '' };
   return { active: !!u.service_until && new Date(u.service_until) > new Date(), until: u.service_until || null, business_type: u.business_type || '', needs: u.needs || '' };
 }
+/* SELF-VIEW ONLY: used for /api/auth/me, login/signup and profile replies —
+ * the member looking at their own account, so it may carry their address.
+ * Never use this shape for another user. */
 function publicUser(user) {
   const ms = memberStatus(user.id);
   const sv = serviceStatus(user.id);
-  return { id: user.id, full_name: user.full_name, phone: user.phone, trust: trustLevel(user.id), member: ms.member, membership_until: ms.membership_until, free: ms.free, free_until: ms.free_until, member_since: ms.member_since, service: sv };
+  return { id: user.id, full_name: user.full_name, phone: user.phone, company_name: user.company_name || '', location: user.location || '', address: user.address || '', trust: trustLevel(user.id), member: ms.member, membership_until: ms.membership_until, free: ms.free, free_until: ms.free_until, member_since: ms.member_since, service: sv };
 }
 function ownsRow(req, row) {
   const user = currentUser(req);
@@ -264,10 +314,13 @@ function sendJSON(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body) });
   res.end(body);
 }
-function readBody(req) {
+function readBody(req, max = 1e6) {
   return new Promise((resolve, reject) => {
     let data = '';
-    req.on('data', ch => { data += ch; if (data.length > 1e6) req.destroy(); });
+    req.on('data', ch => {
+      data += ch;
+      if (data.length > max) { const e = new Error('too large'); e.code = 'too_large'; reject(e); req.destroy(); }
+    });
     req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch { reject(new Error('bad json')); } });
     req.on('error', reject);
   });
@@ -296,14 +349,19 @@ async function api(req, res, url) {
     const phone = cleanPhone(b.phone);
     if (!phone) return sendJSON(res, 400, { error: 'phone' });
     if (typeof b.password !== 'string' || b.password.length < 6) return sendJSON(res, 400, { error: 'password' });
+    const location = String(b.location || '').trim();
+    if (location.length < 2 || location.length > 120) return sendJSON(res, 400, { error: 'location' });
+    const address = String(b.address || '').trim();
+    if (address.length < 5 || address.length > 300) return sendJSON(res, 400, { error: 'address' });
     const yr = Number(b.business_since);
     const thisYear = new Date().getFullYear();
     if (!Number.isInteger(yr) || yr < 1950 || yr > thisYear) return sendJSON(res, 400, { error: 'business_since' });
     if (db.prepare('SELECT id FROM users WHERE phone = ?').get(phone)) return sendJSON(res, 409, { error: 'exists' });
     const now = new Date();
     const freeUntil = new Date(now); freeUntil.setMonth(freeUntil.getMonth() + 12);   // FIRST YEAR FREE
-    const info = db.prepare('INSERT INTO users (full_name, phone, password_hash, business_since, member_since, free_until, business_type, needs) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(b.full_name.trim(), phone, hashPassword(b.password), yr, now.toISOString(), freeUntil.toISOString(), String(b.business_type || '').slice(0, 200), String(b.needs || '').slice(0, 500));
+    const info = db.prepare('INSERT INTO users (full_name, phone, password_hash, business_since, member_since, free_until, business_type, needs, company_name, location, address) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(b.full_name.trim(), phone, hashPassword(b.password), yr, now.toISOString(), freeUntil.toISOString(), String(b.business_type || '').slice(0, 200), String(b.needs || '').slice(0, 500),
+        String(b.company_name || '').trim().slice(0, 120), location, address);
     return startSession(res, Number(info.lastInsertRowid));
   }
   if (p === '/api/auth/login' && req.method === 'POST') {
@@ -353,9 +411,12 @@ async function api(req, res, url) {
     const user = currentUser(req);
     if (!user) return sendJSON(res, 401, { error: 'login' });
     const b = await readBody(req);
-    db.prepare('UPDATE users SET business_type = ?, needs = ? WHERE id = ?')
-      .run(String(b.business_type || '').slice(0, 200), String(b.needs || '').slice(0, 500), user.id);
-    return sendJSON(res, 200, { user: publicUser(user) });
+    const keep = (v, cur, max) => (v === undefined ? (cur || '') : String(v).trim().slice(0, max));
+    db.prepare('UPDATE users SET business_type = ?, needs = ?, company_name = ?, location = ?, address = ? WHERE id = ?')
+      .run(String(b.business_type || '').slice(0, 200), String(b.needs || '').slice(0, 500),
+        keep(b.company_name, user.company_name, 120), keep(b.location, user.location, 120), keep(b.address, user.address, 300), user.id);
+    const fresh = db.prepare('SELECT id, full_name, phone, company_name, location, address FROM users WHERE id = ?').get(user.id);
+    return sendJSON(res, 200, { user: publicUser(fresh) });
   }
 
   /* Buyer-Finding Service — premium seller tier, $15 every 6 months.
@@ -379,7 +440,7 @@ async function api(req, res, url) {
   }
   if (p === '/api/admin/service-members' && req.method === 'GET') {
     if (!isAdmin()) return sendJSON(res, 403, { error: 'admin' });
-    const members = db.prepare("SELECT id, full_name, phone, business_type, needs, service_until FROM users WHERE service_until IS NOT NULL AND service_until > datetime('now') ORDER BY service_until ASC").all();
+    const members = db.prepare("SELECT id, full_name, company_name, phone, location, address, business_type, needs, service_until FROM users WHERE service_until IS NOT NULL AND service_until > datetime('now') ORDER BY service_until ASC").all();
     const withListings = members.map(m => ({ ...m, listings: db.prepare('SELECT id, title, port, price, arrival_date, boosted FROM listings WHERE user_id = ? ORDER BY id DESC').all(m.id) }));
     return sendJSON(res, 200, { members: withListings });
   }
@@ -424,7 +485,9 @@ async function api(req, res, url) {
   }
   if (p === '/api/admin/boosted' && req.method === 'GET') {
     if (!isAdmin()) return sendJSON(res, 403, { error: 'admin' });
-    const rows = db.prepare('SELECT id, title, category, port, price, arrival_date, seller_name, seller_phone, boosted_at FROM listings WHERE boosted = 1 ORDER BY boosted_at DESC').all();
+    const rows = db.prepare(`SELECT l.id, l.title, l.category, l.port, l.price, l.arrival_date, l.seller_name, l.seller_phone, l.boosted_at,
+        u.company_name AS seller_company, u.location AS seller_location, u.address AS seller_address
+      FROM listings l LEFT JOIN users u ON u.id = l.user_id WHERE l.boosted = 1 ORDER BY l.boosted_at DESC`).all();
     return sendJSON(res, 200, { boosted: rows });
   }
   if (p === '/api/admin/promote' && req.method === 'POST') {
@@ -459,6 +522,16 @@ async function api(req, res, url) {
     const rows = db.prepare('SELECT f.rating, f.comment, f.created_at, u.full_name AS author_name FROM feedback f JOIN users u ON u.id = f.author_user_id WHERE f.target_user_id = ? ORDER BY f.id DESC LIMIT 50').all(uid);
     return sendJSON(res, 200, { summary: feedbackSummary(uid), feedback: rows });
   }
+  /* Owner's member directory — the ONLY list view that carries exact
+   * addresses (privacy rule). Admin key required. */
+  if (p === '/api/admin/members' && req.method === 'GET') {
+    if (!isAdmin()) return sendJSON(res, 403, { error: 'admin' });
+    const members = db.prepare(`SELECT id, full_name, company_name, phone, location, address, business_type, needs,
+        business_since, member_since, free_until, membership_until, service_until, created_at
+      FROM users ORDER BY id DESC`).all();
+    const withCounts = members.map(m => ({ ...m, listings: db.prepare('SELECT COUNT(*) AS n FROM listings WHERE user_id = ?').get(m.id).n }));
+    return sendJSON(res, 200, { members: withCounts });
+  }
   if (p === '/api/admin/membership' && req.method === 'POST') {
     if (!isAdmin()) return sendJSON(res, 403, { error: 'admin' });
     const b = await readBody(req);
@@ -484,17 +557,13 @@ async function api(req, res, url) {
     if (cat) rows = rows.filter(r => r.category === cat);
     if (arr) rows = rows.filter(r => { const d = daysUntil(r.arrival_date); return d >= 0 && d <= arr; });
     // Auctions are the ports' own public sales: shown in full. Seller listings go through the teaser/paywall view.
-    return sendJSON(res, 200, { listings: rows.map(r => kind === 'auction'
-      ? { ...r, days_left: daysUntil(r.arrival_date), mine: ownsRow(req, r), seller_level: levelOf(r), locked: false }
-      : listingView(req, r)) });
+    return sendJSON(res, 200, { listings: rows.map(r => kind === 'auction' ? auctionView(req, r) : listingView(req, r)) });
   }
   const lget = p.match(/^\/api\/listings\/(\d+)$/);
   if (lget && req.method === 'GET') {
     const row = db.prepare('SELECT * FROM listings WHERE id = ?').get(Number(lget[1]));
     if (!row) return sendJSON(res, 404, { error: 'notfound' });
-    const view = row.kind === 'auction'
-      ? { ...row, days_left: daysUntil(row.arrival_date), mine: ownsRow(req, row), seller_level: levelOf(row), locked: false }
-      : listingView(req, row);
+    const view = row.kind === 'auction' ? auctionView(req, row) : listingView(req, row);
     if (view.locked) return sendJSON(res, 403, { error: 'membership_required', teaser: view });
     return sendJSON(res, 200, { listing: view });
   }
@@ -509,19 +578,74 @@ async function api(req, res, url) {
     if (!b.title || !CATEGORIES.includes(b.category) || !portLabel || !/^\d{4}-\d{2}-\d{2}$/.test(b.arrival_date || ''))
       return sendJSON(res, 400, { error: 'fields' });
     const kind = b.kind === 'auction' ? 'auction' : 'container';
-    const load = ['whole', 'half', 'other'].includes(b.load_type) ? b.load_type : 'whole';
-    const info = db.prepare(`INSERT INTO listings (kind, title, category, port, contents, weight, freight, price, arrival_date, load_type, seller_name, seller_phone, user_id, poster_token)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    /* load types: whole | half | other (cars, mixed) | lot = small lot
+     * sitting at the port (owner, 2026-12-14: even two mattresses at the
+     * port can be listed — international wholesale, not a retail store) */
+    const load = ['whole', 'half', 'other', 'lot'].includes(b.load_type) ? b.load_type : 'whole';
+    const info = db.prepare(`INSERT INTO listings (kind, title, category, port, contents, weight, freight, price, arrival_date, load_type, seller_name, seller_phone, user_id, poster_token, live_attested)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(kind, String(b.title).slice(0, 140), b.category, portLabel, String(b.contents || '').slice(0, 1000), String(b.weight || '').slice(0, 60),
         String(b.freight || '').slice(0, 60), String(b.price || '').slice(0, 60), b.arrival_date, load, name.trim(), phone,
-        user ? user.id : null, req.headers['x-poster-token'] || null);
+        user ? user.id : null, req.headers['x-poster-token'] || null, b.live_attested ? 1 : 0);
     return sendJSON(res, 201, { id: Number(info.lastInsertRowid) });
   }
+  /* Listing media upload (owner only): one live photo or video per call,
+   * sent as a base64 data URL. Photos are downscaled in the browser first.
+   * Limits: 8 photos (<= 2 MB each) + 1 video (<= 10 MB) per listing. */
+  const mediaM = p.match(/^\/api\/listings\/(\d+)\/media$/);
+  if (mediaM && req.method === 'POST') {
+    const row = db.prepare('SELECT * FROM listings WHERE id = ?').get(Number(mediaM[1]));
+    if (!row) return sendJSON(res, 404, { error: 'notfound' });
+    if (!ownsRow(req, row)) return sendJSON(res, 403, { error: 'forbidden' });
+    const b = await readBody(req, 16e6);
+    const m = String(b.data_url || '').match(/^data:(image\/(?:jpeg|png|webp)|video\/(?:mp4|webm|quicktime));base64,([A-Za-z0-9+/]+={0,2})$/);
+    if (!m) return sendJSON(res, 400, { error: 'media_type' });
+    const mime = m[1];
+    const kind = mime.startsWith('image/') ? 'photo' : 'video';
+    const buf = Buffer.from(m[2], 'base64');
+    if (buf.length === 0 || buf.length > (kind === 'photo' ? 2e6 : 10e6)) return sendJSON(res, 400, { error: 'media_size' });
+    const counts = db.prepare('SELECT kind, COUNT(*) AS n FROM media WHERE listing_id = ? GROUP BY kind').all(row.id);
+    const have = k => (counts.find(c => c.kind === k) || {}).n || 0;
+    if (kind === 'photo' && have('photo') >= 8) return sendJSON(res, 400, { error: 'media_limit' });
+    if (kind === 'video' && have('video') >= 1) return sendJSON(res, 400, { error: 'media_limit' });
+    const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov' }[mime];
+    const filename = crypto.randomBytes(12).toString('hex') + ext;
+    fs.writeFileSync(path.join(MEDIA_DIR, filename), buf);
+    const info = db.prepare('INSERT INTO media (listing_id, kind, filename, mime, size) VALUES (?, ?, ?, ?, ?)')
+      .run(row.id, kind, filename, mime, buf.length);
+    return sendJSON(res, 201, { id: Number(info.lastInsertRowid), kind, url: '/media/' + filename });
+  }
+
+  /* SELL-FOR-YOU service (owner, 2026-12-14): if a seller asks Port Marché
+   * to sell the container for them, Port Marché sells it and keeps 20% of
+   * the sale price; the seller receives 80% — by the seller's agreement.
+   * Flagging the listing puts it on the owner's admin worklist; the seller
+   * also confirms on WhatsApp. No upfront payment. */
+  const sfyM = p.match(/^\/api\/listings\/(\d+)\/sell-for-you$/);
+  if (sfyM && req.method === 'POST') {
+    const row = db.prepare('SELECT * FROM listings WHERE id = ?').get(Number(sfyM[1]));
+    if (!row) return sendJSON(res, 404, { error: 'notfound' });
+    if (!ownsRow(req, row)) return sendJSON(res, 403, { error: 'forbidden' });
+    db.prepare('UPDATE listings SET sell_for_you = 1, sell_for_you_at = ? WHERE id = ?').run(new Date().toISOString(), row.id);
+    return sendJSON(res, 200, { ok: true, terms: 'Port Marché keeps 20% of the sale price; seller receives 80%, by agreement.' });
+  }
+  if (p === '/api/admin/sell-for-you' && req.method === 'GET') {
+    if (!isAdmin()) return sendJSON(res, 403, { error: 'admin' });
+    const rows = db.prepare(`SELECT l.id, l.title, l.category, l.port, l.price, l.arrival_date, l.load_type, l.seller_name, l.seller_phone, l.sell_for_you_at,
+        u.company_name AS seller_company, u.location AS seller_location, u.address AS seller_address
+      FROM listings l LEFT JOIN users u ON u.id = l.user_id WHERE l.sell_for_you = 1 ORDER BY l.sell_for_you_at DESC`).all();
+    return sendJSON(res, 200, { requests: rows });
+  }
+
   const lm = p.match(/^\/api\/listings\/(\d+)$/);
   if (lm && req.method === 'DELETE') {
     const row = db.prepare('SELECT * FROM listings WHERE id = ?').get(Number(lm[1]));
     if (!row) return sendJSON(res, 404, { error: 'notfound' });
     if (!ownsRow(req, row)) return sendJSON(res, 403, { error: 'forbidden' });
+    for (const m of db.prepare('SELECT filename FROM media WHERE listing_id = ?').all(row.id)) {
+      try { fs.unlinkSync(path.join(MEDIA_DIR, m.filename)); } catch {}
+    }
+    db.prepare('DELETE FROM media WHERE listing_id = ?').run(row.id);
     db.prepare('DELETE FROM listings WHERE id = ?').run(row.id);
     return sendJSON(res, 200, { ok: true });
   }
@@ -585,13 +709,23 @@ async function api(req, res, url) {
 function startSession(res, userId) {
   const token = crypto.randomBytes(32).toString('hex');
   db.prepare('INSERT INTO sessions (token, user_id) VALUES (?, ?)').run(token, userId);
-  const user = db.prepare('SELECT id, full_name, phone FROM users WHERE id = ?').get(userId);
+  const user = db.prepare('SELECT id, full_name, phone, company_name, location, address FROM users WHERE id = ?').get(userId);
   res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': `pm_session=${token}; HttpOnly; Path=/; Max-Age=2592000; SameSite=Lax` });
   res.end(JSON.stringify({ user: publicUser(user) }));
 }
 
 /* ---------- static ---------- */
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime' };
+function serveMedia(req, res, url) {
+  const name = path.basename(url.pathname);
+  const full = path.join(MEDIA_DIR, name);
+  if (!/^[a-f0-9]{24}\.(jpg|png|webp|mp4|webm|mov)$/.test(name) || !fs.existsSync(full)) {
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    return res.end('Not found');
+  }
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400' });
+  fs.createReadStream(full).pipe(res);
+}
 const PUBLIC = path.join(__dirname, 'public');
 function serveStatic(req, res, url) {
   let file = url.pathname === '/' ? '/index.html' : url.pathname;
@@ -610,8 +744,10 @@ http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/healthz') { res.writeHead(200); return res.end('ok'); }
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    if (url.pathname.startsWith('/media/')) return serveMedia(req, res, url);
     return serveStatic(req, res, url);
   } catch (e) {
+    if (e && e.code === 'too_large') return sendJSON(res, 413, { error: 'too_large' });
     console.error(e);
     return sendJSON(res, 500, { error: 'server' });
   }
