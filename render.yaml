@@ -1,17 +1,20 @@
 # Render blueprint — free web service.
-# NOTE: Render's free tier has an EPHEMERAL filesystem: the SQLite database
-# resets when the service restarts/redeploys. For durable data either attach
-# a paid persistent disk, or move DATA_DIR to a mounted disk, or switch the
-# app to a hosted Postgres. Free tier also sleeps after inactivity.
+# NOTE: Render's free tier has an EPHEMERAL filesystem, so the app keeps
+# ALL durable state (listings, members, media bytes) in hosted Postgres
+# via DATABASE_URL — see MIGRATION-NOTES.md. Without DATABASE_URL the app
+# falls back to a local SQLite file, which the free tier wipes on every
+# restart/redeploy. Free tier also sleeps after inactivity.
 services:
   - type: web
     name: port-marche
     env: node
     plan: free
-    buildCommand: ""
+    buildCommand: "npm install"
     startCommand: node server.js
     envVars:
       - key: NODE_VERSION
         value: "22"
       - key: ADMIN_KEY
         sync: false   # set your own admin key in the Render dashboard
+      - key: DATABASE_URL
+        sync: false   # Neon Postgres connection string — set in the Render dashboard

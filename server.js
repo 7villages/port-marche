@@ -1,99 +1,20 @@
 'use strict';
 /*
  * Port Marché — by Top1 Energy
- * Zero-dependency Node server (built-in http + node:sqlite + crypto).
+ * Node server (built-in http + crypto; data layer in ./db.js).
  * Runs anywhere Node >= 22 is available:  node server.js
- * Env: PORT (default 3000), DATA_DIR (default ./data), SESSION_SECRET (optional).
+ * Env: PORT (default 3000), DATABASE_URL (hosted Postgres — durable;
+ *      unset = local SQLite file), DATA_DIR (SQLite mode only,
+ *      default ./data), SESSION_SECRET (optional), ADMIN_KEY.
+ * Schema creation + migrations live in db.js / db-pg-worker.js.
  */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { DatabaseSync } = require('node:sqlite');
+const db = require('./db');
 
 const PORT = process.env.PORT || 3000;
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-fs.mkdirSync(DATA_DIR, { recursive: true });
-const db = new DatabaseSync(path.join(DATA_DIR, 'portmarche.db'));
-db.exec(`
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    full_name TEXT NOT NULL,
-    phone TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-  CREATE TABLE IF NOT EXISTS sessions (
-    token TEXT PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id),
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-  CREATE TABLE IF NOT EXISTS listings (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    kind TEXT NOT NULL DEFAULT 'container',           -- container | auction
-    title TEXT NOT NULL,
-    category TEXT NOT NULL,
-    port TEXT NOT NULL,
-    contents TEXT NOT NULL DEFAULT '',
-    weight TEXT NOT NULL DEFAULT '',
-    freight TEXT NOT NULL DEFAULT '',
-    price TEXT NOT NULL DEFAULT '',
-    arrival_date TEXT NOT NULL,
-    load_type TEXT NOT NULL DEFAULT 'whole',           -- whole | half | other
-    seller_name TEXT NOT NULL,
-    seller_phone TEXT NOT NULL,
-    user_id INTEGER REFERENCES users(id),
-    poster_token TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-  CREATE TABLE IF NOT EXISTS feedback (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    target_user_id INTEGER NOT NULL REFERENCES users(id),
-    author_user_id INTEGER NOT NULL REFERENCES users(id),
-    listing_id INTEGER,
-    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
-    comment TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-  CREATE TABLE IF NOT EXISTS news (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    port TEXT NOT NULL,
-    news_date TEXT NOT NULL,
-    text TEXT NOT NULL DEFAULT '',
-    source_url TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-  CREATE TABLE IF NOT EXISTS deliveries (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    kind TEXT NOT NULL,                                -- offer | request
-    from_port TEXT NOT NULL,
-    to_port TEXT NOT NULL,
-    vehicle_type TEXT DEFAULT '',                      -- offers
-    cargo_type TEXT DEFAULT '',                        -- requests
-    details TEXT NOT NULL DEFAULT '',
-    price TEXT NOT NULL DEFAULT '',
-    move_date TEXT DEFAULT '',
-    name TEXT NOT NULL,
-    phone TEXT NOT NULL,
-    user_id INTEGER REFERENCES users(id),
-    poster_token TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-  CREATE TABLE IF NOT EXISTS media (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    listing_id INTEGER NOT NULL REFERENCES listings(id),
-    kind TEXT NOT NULL,                                -- photo | video
-    filename TEXT NOT NULL,
-    mime TEXT NOT NULL,
-    size INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-  CREATE TABLE IF NOT EXISTS page_views (
-    day TEXT PRIMARY KEY,                              -- YYYY-MM-DD (UTC)
-    count INTEGER NOT NULL DEFAULT 0
-  );
-`);
 
 const PORTS = [
   { city: 'Dakar',      cc: 'SN', authority: 'Port Autonome de Dakar',                    url: 'https://www.portdakar.sn' },
@@ -136,31 +57,6 @@ function usedPorts() {
   return rows.filter(p => p && !BASE_CITIES.includes(p)).sort((a, b) => a.localeCompare(b));
 }
 
-/* users: add business_since / membership_until columns if an older DB lacks them */
-try {
-  const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
-  if (!cols.includes('business_since')) db.exec('ALTER TABLE users ADD COLUMN business_since INTEGER');
-  if (!cols.includes('membership_until')) db.exec('ALTER TABLE users ADD COLUMN membership_until TEXT');
-  if (!cols.includes('member_since')) db.exec('ALTER TABLE users ADD COLUMN member_since TEXT');
-  if (!cols.includes('free_until')) db.exec('ALTER TABLE users ADD COLUMN free_until TEXT');
-  if (!cols.includes('service_until')) db.exec('ALTER TABLE users ADD COLUMN service_until TEXT');
-  if (!cols.includes('business_type')) db.exec('ALTER TABLE users ADD COLUMN business_type TEXT');
-  if (!cols.includes('needs')) db.exec('ALTER TABLE users ADD COLUMN needs TEXT');
-  /* PRIVACY RULE (owner, 2026-12-14): members give company name or full name
-   * + general location; the exact street address is collected but visible
-   * ONLY to the platform owner (admin routes + the member's own account
-   * view). It must never appear in listing/delivery/feedback responses. */
-  if (!cols.includes('company_name')) db.exec('ALTER TABLE users ADD COLUMN company_name TEXT');
-  if (!cols.includes('location')) db.exec('ALTER TABLE users ADD COLUMN location TEXT');
-  if (!cols.includes('address')) db.exec('ALTER TABLE users ADD COLUMN address TEXT');
-  const lcols = db.prepare('PRAGMA table_info(listings)').all().map(c => c.name);
-  if (!lcols.includes('featured_until')) db.exec('ALTER TABLE listings ADD COLUMN featured_until TEXT');
-  if (!lcols.includes('boosted')) db.exec('ALTER TABLE listings ADD COLUMN boosted INTEGER NOT NULL DEFAULT 0');
-  if (!lcols.includes('boosted_at')) db.exec('ALTER TABLE listings ADD COLUMN boosted_at TEXT');
-  if (!lcols.includes('live_attested')) db.exec('ALTER TABLE listings ADD COLUMN live_attested INTEGER NOT NULL DEFAULT 0');
-  if (!lcols.includes('sell_for_you')) db.exec('ALTER TABLE listings ADD COLUMN sell_for_you INTEGER NOT NULL DEFAULT 0');
-  if (!lcols.includes('sell_for_you_at')) db.exec('ALTER TABLE listings ADD COLUMN sell_for_you_at TEXT');
-} catch (e) { console.error('migration', e); }
 
 /* ---------- membership: $5/year full access ----------
  * Payment collection is NOT wired yet (needs the owner's own payment
@@ -179,10 +75,9 @@ function memberStatus(userId) {
 /* ---------- listing media: LIVE photos + video of the goods ----------
  * Owner rule (2026-12-14): photos must be taken live, in front of the
  * goods, at posting time — no old or downloaded photos. The posting form
- * opens the camera (capture) and the seller attests to the rule; files are
- * stored under DATA_DIR/media and served read-only at /media/<file>. */
-const MEDIA_DIR = path.join(DATA_DIR, 'media');
-fs.mkdirSync(MEDIA_DIR, { recursive: true });
+ * opens the camera (capture) and the seller attests to the rule; the bytes
+ * are stored in the media table (media.data) and served read-only at
+ * /media/<file>, so they survive host restarts with the database. */
 function mediaFor(listingId) {
   return db.prepare('SELECT id, kind, filename FROM media WHERE listing_id = ? ORDER BY id ASC').all(listingId)
     .map(m => ({ id: m.id, kind: m.kind, url: '/media/' + m.filename }));
@@ -341,7 +236,9 @@ function recordPageView(req, url) {
     const p = url.pathname;
     const isPage = p === '/' || p === '/index.html' || p === '/admin' || p === '/admin.html';
     if (!isPage) return;
-    db.prepare("INSERT INTO page_views (day, count) VALUES (date('now'), 1) ON CONFLICT(day) DO UPDATE SET count = count + 1").run();
+    /* table-qualified RHS: Postgres rejects a bare `count` here as
+     * ambiguous (existing row vs EXCLUDED); SQLite accepts both forms. */
+    db.prepare("INSERT INTO page_views (day, count) VALUES (date('now'), 1) ON CONFLICT(day) DO UPDATE SET count = page_views.count + 1").run();
   } catch (e) { console.error('page view counter', e); }
 }
 
@@ -652,9 +549,8 @@ async function api(req, res, url) {
     if (kind === 'video' && have('video') >= 1) return sendJSON(res, 400, { error: 'media_limit' });
     const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov' }[mime];
     const filename = crypto.randomBytes(12).toString('hex') + ext;
-    fs.writeFileSync(path.join(MEDIA_DIR, filename), buf);
-    const info = db.prepare('INSERT INTO media (listing_id, kind, filename, mime, size) VALUES (?, ?, ?, ?, ?)')
-      .run(row.id, kind, filename, mime, buf.length);
+    const info = db.prepare('INSERT INTO media (listing_id, kind, filename, mime, size, data) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(row.id, kind, filename, mime, buf.length, buf);
     return sendJSON(res, 201, { id: Number(info.lastInsertRowid), kind, url: '/media/' + filename });
   }
 
@@ -684,9 +580,6 @@ async function api(req, res, url) {
     const row = db.prepare('SELECT * FROM listings WHERE id = ?').get(Number(lm[1]));
     if (!row) return sendJSON(res, 404, { error: 'notfound' });
     if (!ownsRow(req, row)) return sendJSON(res, 403, { error: 'forbidden' });
-    for (const m of db.prepare('SELECT filename FROM media WHERE listing_id = ?').all(row.id)) {
-      try { fs.unlinkSync(path.join(MEDIA_DIR, m.filename)); } catch {}
-    }
     db.prepare('DELETE FROM media WHERE listing_id = ?').run(row.id);
     db.prepare('DELETE FROM listings WHERE id = ?').run(row.id);
     return sendJSON(res, 200, { ok: true });
@@ -734,7 +627,9 @@ async function api(req, res, url) {
   if (p === '/api/my') {
     const user = currentUser(req);
     const token = req.headers['x-poster-token'] || '';
-    const mine = (table) => db.prepare(`SELECT * FROM ${table} WHERE (? IS NOT NULL AND user_id = ?) OR (? <> '' AND poster_token = ?) ORDER BY id DESC`)
+    /* CASTs: Postgres cannot infer a type for a bare `? IS NOT NULL` /
+     * `? <> ''` parameter; SQLite accepts the CAST form identically. */
+    const mine = (table) => db.prepare(`SELECT * FROM ${table} WHERE (CAST(? AS INTEGER) IS NOT NULL AND user_id = CAST(? AS INTEGER)) OR (CAST(? AS TEXT) <> '' AND poster_token = CAST(? AS TEXT)) ORDER BY id DESC`)
       .all(user ? user.id : null, user ? user.id : null, token, token);
     const myFeedback = user ? db.prepare('SELECT f.rating, f.comment, f.created_at, u.full_name AS author_name FROM feedback f JOIN users u ON u.id = f.author_user_id WHERE f.target_user_id = ? ORDER BY f.id DESC LIMIT 50').all(user.id) : [];
     return sendJSON(res, 200, {
@@ -760,13 +655,18 @@ function startSession(res, userId) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime' };
 function serveMedia(req, res, url) {
   const name = path.basename(url.pathname);
-  const full = path.join(MEDIA_DIR, name);
-  if (!/^[a-f0-9]{24}\.(jpg|png|webp|mp4|webm|mov)$/.test(name) || !fs.existsSync(full)) {
+  if (!/^[a-f0-9]{24}\.(jpg|png|webp|mp4|webm|mov)$/.test(name)) {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     return res.end('Not found');
   }
-  res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400' });
-  fs.createReadStream(full).pipe(res);
+  const row = db.prepare('SELECT mime, data FROM media WHERE filename = ?').get(name);
+  if (!row || !row.data) {
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    return res.end('Not found');
+  }
+  const buf = Buffer.isBuffer(row.data) ? row.data : Buffer.from(row.data);
+  res.writeHead(200, { 'Content-Type': row.mime || MIME[path.extname(name)] || 'application/octet-stream', 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400' });
+  return res.end(buf);
 }
 const PUBLIC = path.join(__dirname, 'public');
 function serveStatic(req, res, url) {
